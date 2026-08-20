@@ -1,8 +1,10 @@
-/* Autenticação via Supabase Auth. O cadastro público fica desativado no projeto — só o
-   admin cria acessos (pelo painel do Supabase). Sessão fica salva pelo próprio supabase-js
-   (localStorage), então recarregar a página não pede login de novo enquanto a sessão for válida. */
+/* Autenticação via Supabase Auth. Qualquer pessoa pode se cadastrar (e-mail/senha), mas o
+   acesso só é liberado depois que o admin aprova (tabela `profiles`, coluna `approved`).
+   Sessão fica salva pelo próprio supabase-js (localStorage), então recarregar a página não
+   pede login de novo enquanto a sessão for válida. */
 const Auth = (() => {
   let currentSession = null;
+  let currentProfile = null;
 
   async function init() {
     const { data } = await sb.auth.getSession();
@@ -13,12 +15,31 @@ const Auth = (() => {
 
   function isLoggedIn() { return !!currentSession; }
 
+  async function signUp({ nome, email, password }) {
+    const { data, error } = await sb.auth.signUp({
+      email: (email || '').trim(),
+      password,
+      options: { data: { nome: (nome || '').trim() } }
+    });
+    if (error) {
+      const msg = /already registered|user already exists/i.test(error.message)
+        ? 'Já existe uma conta com este e-mail.'
+        : error.message;
+      return { ok: false, error: msg };
+    }
+    const needsEmailConfirm = !data.session;
+    if (data.session) currentSession = data.session;
+    return { ok: true, needsEmailConfirm };
+  }
+
   async function logIn({ email, password }) {
     const { data, error } = await sb.auth.signInWithPassword({ email: (email || '').trim(), password });
     if (error) {
       const msg = /invalid login credentials/i.test(error.message)
         ? 'E-mail ou senha incorretos.'
-        : error.message;
+        : /email not confirmed/i.test(error.message)
+          ? 'Confirme seu e-mail antes de entrar (verifique sua caixa de entrada).'
+          : error.message;
       return { ok: false, error: msg };
     }
     currentSession = data.session;
@@ -28,6 +49,7 @@ const Auth = (() => {
   async function logOut() {
     await sb.auth.signOut();
     currentSession = null;
+    currentProfile = null;
   }
 
   async function sendPasswordReset(email) {
@@ -44,16 +66,53 @@ const Auth = (() => {
     return true;
   }
 
+  // ---------------- Perfil / aprovação ----------------
+  async function loadProfile() {
+    if (!currentSession) { currentProfile = null; return null; }
+    const { data, error } = await sb.from('profiles').select('*').eq('id', currentSession.user.id).maybeSingle();
+    if (error) { currentProfile = null; return null; }
+    currentProfile = data;
+    return data;
+  }
+  function getProfile() { return currentProfile; }
+  function isApproved() { return !!(currentProfile && currentProfile.approved); }
+  function isAdmin() { return !!(currentProfile && currentProfile.role === 'admin'); }
+
+  // ---------------- Administração (aprovar/gerenciar usuários) ----------------
+  async function listPendingUsers() {
+    const { data, error } = await sb.from('profiles').select('*').eq('approved', false).order('created_at', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+  async function listApprovedUsers() {
+    const { data, error } = await sb.from('profiles').select('*').eq('approved', true).order('created_at', { ascending: true });
+    if (error) throw error;
+    return data || [];
+  }
+  async function approveUser(userId) {
+    const { error } = await sb.from('profiles').update({ approved: true }).eq('id', userId);
+    if (error) throw error;
+  }
+  async function revokeUser(userId) {
+    const { error } = await sb.from('profiles').update({ approved: false }).eq('id', userId);
+    if (error) throw error;
+  }
+
   function getCurrentUser() { return currentSession ? currentSession.user : null; }
   function getUsername() {
     const u = getCurrentUser();
     if (!u) return null;
-    return (u.user_metadata && u.user_metadata.nome) || u.email;
+    return (u.user_metadata && u.user_metadata.nome) || (currentProfile && currentProfile.nome) || u.email;
   }
   function getEmail() {
     const u = getCurrentUser();
     return u ? u.email : null;
   }
 
-  return { init, isLoggedIn, logIn, logOut, sendPasswordReset, updatePassword, getCurrentUser, getUsername, getEmail };
+  return {
+    init, isLoggedIn, signUp, logIn, logOut, sendPasswordReset, updatePassword,
+    loadProfile, getProfile, isApproved, isAdmin,
+    listPendingUsers, listApprovedUsers, approveUser, revokeUser,
+    getCurrentUser, getUsername, getEmail
+  };
 })();

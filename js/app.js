@@ -26,6 +26,7 @@ const App = (() => {
       { id: 'relatorios', label: 'Relatórios', icon: 'relatorios' },
     ]},
     { group: '', items: [
+      { id: 'usuarios', label: 'Usuários', icon: 'usuarios', adminOnly: true },
       { id: 'configuracoes', label: 'Configurações', icon: 'config' },
     ]},
   ];
@@ -44,6 +45,7 @@ const App = (() => {
     metas: ['Metas financeiras', 'Acompanhe seus objetivos'],
     investimentos: ['Investimentos', 'Acompanhamento simples da sua carteira'],
     relatorios: ['Relatórios', 'Explore e exporte seus dados'],
+    usuarios: ['Usuários', 'Aprove e gerencie o acesso à plataforma'],
     configuracoes: ['Configurações', 'Backup, aparência e dados de demonstração'],
   };
 
@@ -102,11 +104,13 @@ const App = (() => {
     metas: () => Metas.render(),
     investimentos: () => Investimentos.render(),
     relatorios: () => Relatorios.render(),
+    usuarios: () => Admin.render(),
     configuracoes: () => Backup.renderConfiguracoes(),
   };
 
   function navigate(route, opts = {}) {
     if (!VIEW_RENDERERS[route]) route = 'dashboard';
+    if (route === 'usuarios' && !Auth.isAdmin()) route = 'dashboard';
     currentRoute = route;
     location.hash = `#/${route}`;
     document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
@@ -132,8 +136,10 @@ const App = (() => {
     nav.innerHTML = '';
     const pendentes = Repo.lancamentos().filter(l => l.status === 'pendente').length;
     NAV.forEach(group => {
+      const visibleItems = group.items.filter(item => !item.adminOnly || Auth.isAdmin());
+      if (!visibleItems.length) return;
       if (group.group) nav.appendChild(Utils.el('div', { class: 'nav-group-label' }, group.group));
-      group.items.forEach(item => {
+      visibleItems.forEach(item => {
         const btn = Utils.el('button', {
           class: `nav-item ${currentRoute === item.id ? 'active' : ''}`,
           onclick: () => navigate(item.id)

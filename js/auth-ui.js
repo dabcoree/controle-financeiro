@@ -1,6 +1,5 @@
-/* Tela de login (tela cheia). Não existe cadastro público — os acessos são criados pelo
-   admin diretamente no painel do Supabase. Também cobre "esqueci minha senha" (agora com
-   e-mail de verdade, já que existe um backend de verdade) e troca de senha. */
+/* Telas de autenticação: login, cadastro (com aprovação pendente do admin), recuperação de
+   senha e troca de senha. O "gate" bloqueia o acesso até: (1) login válido e (2) aprovação. */
 const AuthUI = (() => {
 
   function screenShell(title, subtitle, formEl) {
@@ -25,20 +24,35 @@ const AuthUI = (() => {
     return { wrap, input };
   }
 
-  function gate() {
-    return new Promise((resolve) => {
-      sb.auth.onAuthStateChange((event) => {
-        if (event === 'PASSWORD_RECOVERY') {
-          document.querySelector('.auth-screen')?.remove();
-          renderSetNewPassword(resolve);
-        }
-      });
-
-      if (Auth.isLoggedIn()) { resolve(true); return; }
-      renderLogin(resolve);
+  // ---------------- Fluxo principal ----------------
+  async function gate() {
+    sb.auth.onAuthStateChange((event) => {
+      if (event === 'PASSWORD_RECOVERY') {
+        document.querySelector('.auth-screen')?.remove();
+        new Promise((resolve) => renderSetNewPassword(resolve));
+      }
     });
+
+    while (true) {
+      if (!Auth.isLoggedIn()) {
+        await new Promise((resolve) => renderLogin(resolve));
+      }
+      const profile = await Auth.loadProfile();
+      if (!profile) {
+        await Auth.logOut();
+        continue;
+      }
+      if (!profile.approved) {
+        const action = await new Promise((resolve) => renderPending(resolve));
+        if (action === 'logout') { await Auth.logOut(); }
+        continue;
+      }
+      document.querySelector('.auth-screen')?.remove();
+      return true;
+    }
   }
 
+  // ---------------- Login ----------------
   function renderLogin(resolve) {
     const form = Utils.el('div', { class: 'form-grid cols-1' });
     const fEmail = field('E-mail', 'email');
@@ -51,10 +65,13 @@ const AuthUI = (() => {
     const btnEntrar = Utils.el('button', { class: 'btn btn-primary btn-block' }, 'Entrar');
     form.appendChild(btnEntrar);
 
+    const links = Utils.el('div', { class: 'flex-between', style: 'margin-top:4px' });
     const forgotLink = Utils.el('div', { class: 'auth-forgot' }, 'Esqueci minha senha');
-    form.appendChild(forgotLink);
+    const signupLink = Utils.el('div', { class: 'auth-forgot' }, 'Criar conta');
+    links.appendChild(forgotLink); links.appendChild(signupLink);
+    form.appendChild(links);
 
-    const overlay = screenShell('Controle Financeiro Barreto', 'Entre com o e-mail e senha que o administrador cadastrou para você.', form);
+    const overlay = screenShell('Controle Financeiro Barreto', 'Entre com seu e-mail e senha.', form);
     fEmail.input.focus();
 
     async function tryLogin() {
@@ -80,8 +97,87 @@ const AuthUI = (() => {
     fEmail.input.addEventListener('keydown', (e) => { if (e.key === 'Enter') fPass.input.focus(); });
 
     forgotLink.addEventListener('click', () => { overlay.remove(); renderForgot(resolve); });
+    signupLink.addEventListener('click', () => { overlay.remove(); renderSignup(resolve); });
   }
 
+  // ---------------- Cadastro ----------------
+  function renderSignup(resolve) {
+    const form = Utils.el('div', { class: 'form-grid cols-1' });
+    const fNome = field('Nome', 'text', 'Seu nome');
+    const fEmail = field('E-mail', 'email');
+    const fPass = field('Senha', 'password', 'Mínimo 6 caracteres');
+    const fPass2 = field('Confirmar senha', 'password');
+    [fNome, fEmail, fPass, fPass2].forEach(f => form.appendChild(f.wrap));
+
+    form.appendChild(Utils.el('div', { class: 'auth-warning' },
+      'Depois de criar a conta e confirmar seu e-mail, o acesso fica pendente até o administrador aprovar.'));
+
+    const errorBox = Utils.el('div', { class: 'auth-error', style: 'display:none' });
+    form.appendChild(errorBox);
+
+    const btnCriar = Utils.el('button', { class: 'btn btn-primary btn-block' }, 'Criar conta');
+    form.appendChild(btnCriar);
+
+    const backLink = Utils.el('div', { class: 'auth-forgot' }, 'Já tenho conta — entrar');
+    form.appendChild(backLink);
+
+    const overlay = screenShell('Criar conta', 'Solicite acesso à plataforma.', form);
+    fNome.input.focus();
+
+    function showErr(msg) { errorBox.textContent = msg; errorBox.style.display = 'block'; }
+
+    btnCriar.addEventListener('click', async () => {
+      errorBox.style.display = 'none';
+      const nome = fNome.input.value.trim();
+      const email = fEmail.input.value.trim();
+      const pass = fPass.input.value;
+      const pass2 = fPass2.input.value;
+      if (!nome) { showErr('Informe seu nome.'); return; }
+      if (!email) { showErr('Informe seu e-mail.'); return; }
+      if (pass.length < 6) { showErr('A senha deve ter pelo menos 6 caracteres.'); return; }
+      if (pass !== pass2) { showErr('As senhas não coincidem.'); return; }
+      btnCriar.disabled = true; btnCriar.textContent = 'Criando...';
+      const result = await Auth.signUp({ nome, email, password: pass });
+      btnCriar.disabled = false; btnCriar.textContent = 'Criar conta';
+      if (!result.ok) { showErr(result.error); return; }
+      overlay.remove();
+      if (result.needsEmailConfirm) {
+        renderCheckEmail(resolve, email);
+      } else {
+        resolve(true); // signup já entrou com sessão ativa; o loop do gate() vai cair na tela de pendente
+      }
+    });
+
+    backLink.addEventListener('click', () => { overlay.remove(); renderLogin(resolve); });
+  }
+
+  function renderCheckEmail(resolve, email) {
+    const form = Utils.el('div', { class: 'form-grid cols-1' });
+    form.appendChild(Utils.el('div', { class: 'auth-warning' },
+      `Enviamos um link de confirmação para ${Utils.escapeHtml(email)}. Clique nele para confirmar seu e-mail e depois volte para entrar.`));
+    const btnVoltar = Utils.el('button', { class: 'btn btn-primary btn-block' }, 'Voltar para o login');
+    form.appendChild(btnVoltar);
+    const overlay = screenShell('Confirme seu e-mail', '', form);
+    btnVoltar.addEventListener('click', () => { overlay.remove(); renderLogin(resolve); });
+  }
+
+  // ---------------- Aguardando aprovação ----------------
+  function renderPending(resolve) {
+    const form = Utils.el('div', { class: 'form-grid cols-1' });
+    form.appendChild(Utils.el('div', { class: 'auth-warning' },
+      'Sua conta foi criada, mas ainda está aguardando aprovação do administrador. Assim que for liberada, você poderá entrar normalmente.'));
+    const btnRow = Utils.el('div', { class: 'flex-gap', style: 'margin-top:6px' });
+    const btnVerificar = Utils.el('button', { class: 'btn btn-primary' }, 'Verificar novamente');
+    const btnSair = Utils.el('button', { class: 'btn btn-ghost' }, 'Sair');
+    btnRow.appendChild(btnVerificar); btnRow.appendChild(btnSair);
+    form.appendChild(btnRow);
+
+    const overlay = screenShell('Aguardando aprovação', `Conectado como ${Auth.getEmail() || ''}`, form);
+    btnVerificar.addEventListener('click', () => { overlay.remove(); resolve('retry'); });
+    btnSair.addEventListener('click', () => { overlay.remove(); resolve('logout'); });
+  }
+
+  // ---------------- Esqueci minha senha ----------------
   function renderForgot(resolve) {
     const form = Utils.el('div', { class: 'form-grid cols-1' });
     form.appendChild(Utils.el('div', { class: 'auth-subtitle', style: 'margin-bottom:4px' },
