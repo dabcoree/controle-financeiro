@@ -86,8 +86,62 @@ const Admin = (() => {
       });
       actions.appendChild(btnRevogar);
     }
+
+    if (p.role !== 'admin') {
+      const btnSenha = Utils.el('button', { class: 'icon-btn btn-sm', title: 'Trocar senha' }, []);
+      btnSenha.innerHTML = Icons.config;
+      btnSenha.addEventListener('click', () => openResetPasswordModal(p));
+      actions.appendChild(btnSenha);
+
+      const btnExcluir = Utils.el('button', { class: 'icon-btn btn-sm', title: 'Excluir usuário' }, []);
+      btnExcluir.innerHTML = Icons.trash;
+      btnExcluir.addEventListener('click', () => excluirUsuario(p));
+      actions.appendChild(btnExcluir);
+    }
+
     row.appendChild(actions);
     return row;
+  }
+
+  function openResetPasswordModal(p) {
+    const body = Utils.el('div');
+    body.appendChild(Utils.el('div', { class: 'text-sm text-muted', style: 'margin-bottom:12px' }, `Definir uma nova senha para ${p.nome || p.email}.`));
+    const fWrap = Utils.el('div', { class: 'form-field' });
+    fWrap.appendChild(Utils.el('label', {}, 'Nova senha'));
+    const input = Utils.el('input', { type: 'password', placeholder: 'Mínimo 6 caracteres' });
+    fWrap.appendChild(input);
+    body.appendChild(fWrap);
+
+    const footer = Utils.el('div', { class: 'flex-gap', style: 'width:100%;justify-content:flex-end' });
+    const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
+    btnCancel.addEventListener('click', () => App.Modal.close());
+    const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar nova senha');
+    btnSave.addEventListener('click', async () => {
+      if (input.value.length < 6) { Utils.toast('A senha deve ter pelo menos 6 caracteres.', 'error'); return; }
+      btnSave.disabled = true; btnSave.textContent = 'Salvando...';
+      try {
+        await Auth.adminResetPassword(p.id, input.value);
+        Utils.toast(`Senha de ${p.nome || p.email} atualizada.`, 'success');
+        App.Modal.close();
+      } catch (e) {
+        Utils.toast(e.message || 'Não foi possível trocar a senha.', 'error');
+        btnSave.disabled = false; btnSave.textContent = 'Salvar nova senha';
+      }
+    });
+    footer.appendChild(btnCancel); footer.appendChild(btnSave);
+    App.Modal.open({ title: 'Trocar senha do usuário', body, footer, size: 'modal-sm' });
+  }
+
+  async function excluirUsuario(p) {
+    const ok = await Utils.confirmDialog(`Excluir permanentemente ${p.nome || p.email}? Isso apaga o acesso E todos os lançamentos, contas e cartões dessa pessoa. Não pode ser desfeito.`, 'Excluir usuário');
+    if (!ok) return;
+    try {
+      await Auth.adminDeleteUser(p.id);
+      Utils.toast('Usuário excluído.', 'success');
+      render();
+    } catch (e) {
+      Utils.toast(e.message || 'Não foi possível excluir este usuário.', 'error');
+    }
   }
 
   return { render };

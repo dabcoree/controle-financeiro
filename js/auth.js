@@ -98,6 +98,25 @@ const Auth = (() => {
     if (error) throw error;
   }
 
+  // Ações que exigem a chave mestra (rodam numa Edge Function, nunca no navegador)
+  async function callAdminFunction(payload) {
+    if (!currentSession) throw new Error('Sessão inválida.');
+    const resp = await fetch(`${SUPABASE_CONFIG.url}/functions/v1/admin-user-actions`, {
+      method: 'POST',
+      headers: { 'Authorization': `Bearer ${currentSession.access_token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    const body = await resp.json().catch(() => ({}));
+    if (!resp.ok) throw new Error(body.error || 'Não foi possível concluir a ação.');
+    return body;
+  }
+  async function adminResetPassword(userId, newPassword) {
+    return callAdminFunction({ action: 'reset_password', userId, newPassword });
+  }
+  async function adminDeleteUser(userId) {
+    return callAdminFunction({ action: 'delete_user', userId });
+  }
+
   function getCurrentUser() { return currentSession ? currentSession.user : null; }
   function getUsername() {
     const u = getCurrentUser();
@@ -112,7 +131,7 @@ const Auth = (() => {
   return {
     init, isLoggedIn, signUp, logIn, logOut, sendPasswordReset, updatePassword,
     loadProfile, getProfile, isApproved, isAdmin,
-    listPendingUsers, listApprovedUsers, approveUser, revokeUser,
+    listPendingUsers, listApprovedUsers, approveUser, revokeUser, adminResetPassword, adminDeleteUser,
     getCurrentUser, getUsername, getEmail
   };
 })();
