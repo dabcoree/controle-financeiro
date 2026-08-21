@@ -1,5 +1,5 @@
 -- ============================================================================
--- Controle Financeiro Barreto — Cadastro público + aprovação do admin
+-- Finance Control — Cadastro público + aprovação do admin
 -- ============================================================================
 
 create table if not exists profiles (

@@ -86,7 +86,7 @@ const Storage = (() => {
   async function exportAll() {
     const data = {};
     for (const store of STORES) data[store] = await getAll(store);
-    data._meta = { exportadoEm: new Date().toISOString(), app: 'ControleFinanceiroBarreto' };
+    data._meta = { exportadoEm: new Date().toISOString(), app: 'FinanceControl' };
     return data;
   }
 

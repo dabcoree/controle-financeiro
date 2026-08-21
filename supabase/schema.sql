@@ -1,5 +1,5 @@
 -- ============================================================================
--- Controle Financeiro Barreto — Schema Supabase
+-- Finance Control — Schema Supabase
 -- Rode este script inteiro em: Supabase Dashboard > SQL Editor > New query > Run
 -- ============================================================================
 

@@ -71,7 +71,7 @@ const AuthUI = (() => {
     links.appendChild(forgotLink); links.appendChild(signupLink);
     form.appendChild(links);
 
-    const overlay = screenShell('Controle Financeiro Barreto', 'Entre com seu e-mail e senha.', form);
+    const overlay = screenShell('Finance Control', 'Entre com seu e-mail e senha.', form);
     fEmail.input.focus();
 
     async function tryLogin() {

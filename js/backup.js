@@ -127,7 +127,7 @@ const Backup = (() => {
       Seus dados ficam guardados com segurança e só a sua conta consegue acessá-los — cada usuário só enxerga os próprios lançamentos.
     `;
     secSobre.appendChild(info);
-    secSobre.appendChild(Utils.el('div', { class: 'text-faint text-sm', style: 'margin-top:14px' }, 'Controle Financeiro Barreto — Desenvolvido por David Barreto, com apoio da Claude (Anthropic).'));
+    secSobre.appendChild(Utils.el('div', { class: 'text-faint text-sm', style: 'margin-top:14px' }, 'Finance Control — Desenvolvido por David Barreto, com apoio da Claude (Anthropic).'));
     card.appendChild(secSobre);
 
     container.appendChild(card);
