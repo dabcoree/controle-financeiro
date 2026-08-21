@@ -262,14 +262,6 @@ const App = (() => {
     document.getElementById('sidebar-overlay').addEventListener('click', closeMobileSidebar);
   }
 
-  // ---------------- Menu lateral expansível (hover, apenas desktop com mouse) ----------------
-  function initSidebarHover() {
-    const sidebar = document.getElementById('sidebar');
-    const canHover = () => window.matchMedia('(hover: hover) and (pointer: fine) and (min-width: 861px)').matches;
-    sidebar.addEventListener('mouseenter', () => { if (canHover()) sidebar.classList.add('expanded'); });
-    sidebar.addEventListener('mouseleave', () => { sidebar.classList.remove('expanded'); });
-  }
-
   // ---------------- Init ----------------
   async function init() {
     await Auth.init();
@@ -287,7 +279,6 @@ const App = (() => {
 
     initSearch();
     initMobileMenu();
-    initSidebarHover();
 
     const initialRoute = (location.hash || '').replace('#/', '') || 'dashboard';
     navigate(VIEW_RENDERERS[initialRoute] ? initialRoute : 'dashboard');

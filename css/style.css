@@ -144,7 +144,7 @@ button { font-family: inherit; }
    ========================================================================== */
 #app {
   display: grid;
-  grid-template-columns: var(--sidebar-w-collapsed) 1fr;
+  grid-template-columns: var(--sidebar-w) 1fr;
   grid-template-rows: var(--header-h) 1fr;
   grid-template-areas: "sidebar header" "sidebar main";
   min-height: 100vh;
@@ -161,8 +161,7 @@ button { font-family: inherit; }
   top: 0;
   height: 100vh;
   z-index: 30;
-  width: var(--sidebar-w-collapsed);
-  transition: width .16s ease;
+  width: var(--sidebar-w);
 }
 .sidebar-brand {
   display: flex;
@@ -205,22 +204,6 @@ button { font-family: inherit; }
 }
 .storage-indicator .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--success); flex: none; }
 .credit-line { font-size: 10px; color: var(--text-faint); line-height: 1.5; margin-top: 10px; }
-
-/* Menu lateral expansível: em telas de mesa com mouse, o menu fica retraído
-   (só ícones) e se expande sobre o conteúdo ao passar o mouse. */
-@media (hover: hover) and (pointer: fine) and (min-width: 861px) {
-  .sidebar:hover, .sidebar.expanded { width: var(--sidebar-w); box-shadow: var(--shadow-lg); }
-  .sidebar:not(:hover):not(.expanded) .sidebar-brand { justify-content: center; }
-  .sidebar:not(:hover):not(.expanded) .nav-item { justify-content: center; }
-  .sidebar:not(:hover):not(.expanded) .storage-indicator { justify-content: center; }
-  .sidebar:not(:hover):not(.expanded) .brand-copy,
-  .sidebar:not(:hover):not(.expanded) .nav-group-label,
-  .sidebar:not(:hover):not(.expanded) .nav-item span,
-  .sidebar:not(:hover):not(.expanded) .storage-indicator span:not(.dot),
-  .sidebar:not(:hover):not(.expanded) .credit-line {
-    display: none;
-  }
-}
 
 /* Header */
 .header {
