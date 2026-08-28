@@ -2,7 +2,7 @@
 const Relatorios = (() => {
   let tipoRelatorio = 'receitas';
   const rangeInicial = Utils.dateRangeFor('mes');
-  let filters = { periodo: 'mes', start: rangeInicial.start, end: rangeInicial.end, categoriaId: '', contaId: '', cartaoId: '', status: '' };
+  let filters = { periodo: 'mes', start: rangeInicial.start, end: rangeInicial.end, competencia: null, categoriaId: '', contaId: '', cartaoId: '', status: '' };
 
   const TIPOS_RELATORIO = [
     { v: 'receitas', l: 'Receitas' }, { v: 'despesas', l: 'Despesas' }, { v: 'saldo', l: 'Saldo' },
@@ -76,19 +76,24 @@ const Relatorios = (() => {
     bar.appendChild(btnExport);
     card.appendChild(bar);
 
+    if (tipoRelatorio !== 'evolucao_mensal') {
+      card.appendChild(buildMonthNav(container, card));
+      card.appendChild(Utils.el('div', { class: 'divider-label' }, 'ou use um atalho'));
+    }
+
     const pillDefs = [
       { k: 'todos', l: 'Todos' }, { k: 'hoje', l: 'Hoje' }, { k: 'semana', l: 'Esta semana' }, { k: 'mes', l: 'Este mês' },
       { k: 'mes_anterior', l: 'Mês anterior' }, { k: '3meses', l: 'Últimos 3 meses' }, { k: '6meses', l: 'Últimos 6 meses' },
       { k: 'ano', l: 'Este ano' }, { k: 'personalizado', l: 'Personalizado' },
     ];
-    const pills = Utils.el('div', { class: 'filter-pills', style: 'margin-top:12px' });
+    const pills = Utils.el('div', { class: 'filter-pills' });
     pillDefs.forEach(p => {
-      const btn = Utils.el('button', { class: `filter-pill ${filters.periodo === p.k ? 'active' : ''}` }, p.l);
+      const btn = Utils.el('button', { class: `filter-pill ${filters.periodo === p.k && !filters.competencia ? 'active' : ''}` }, p.l);
       btn.addEventListener('click', () => {
         filters.periodo = p.k;
+        filters.competencia = null;
         if (p.k !== 'personalizado' && p.k !== 'todos') { const r = Utils.dateRangeFor(p.k); filters.start = r.start; filters.end = r.end; }
         else if (p.k === 'todos') { filters.start = null; filters.end = null; }
-        const idx = Array.from(container.children).indexOf(card);
         const newCard = buildFilterCard(container);
         container.replaceChild(newCard, card);
         renderResult(document.getElementById('relatorio-result'));
@@ -111,9 +116,46 @@ const Relatorios = (() => {
     return card;
   }
 
+  function monthCompetenciaLabel(comp) {
+    const [y, m] = comp.split('-').map(Number);
+    return `${Utils.monthName(m - 1)} de ${y}`;
+  }
+
+  function buildMonthNav(container, oldCard) {
+    const row = Utils.el('div', { class: 'month-nav-row' });
+    const nav = Utils.el('div', { class: 'month-nav' });
+    const activeMonth = filters.competencia || Utils.currentCompetencia();
+
+    const btnPrev = Utils.el('button', { type: 'button', 'aria-label': 'Mês anterior' }, '‹');
+    const label = Utils.el('span', { class: 'month-nav-label' }, monthCompetenciaLabel(activeMonth));
+    const btnNext = Utils.el('button', { type: 'button', 'aria-label': 'Próximo mês' }, '›');
+
+    function goTo(comp) {
+      filters.competencia = comp;
+      filters.start = null; filters.end = null;
+      const newCard = buildFilterCard(container);
+      container.replaceChild(newCard, oldCard);
+      renderResult(document.getElementById('relatorio-result'));
+    }
+    btnPrev.addEventListener('click', () => goTo(Utils.addMonthsToCompetencia(activeMonth, -1)));
+    btnNext.addEventListener('click', () => goTo(Utils.addMonthsToCompetencia(activeMonth, 1)));
+
+    nav.appendChild(btnPrev); nav.appendChild(label); nav.appendChild(btnNext);
+    row.appendChild(nav);
+
+    const btnToday = Utils.el('button', { type: 'button', class: 'today-link' }, 'Voltar para o mês atual');
+    btnToday.style.visibility = (filters.competencia && filters.competencia !== Utils.currentCompetencia()) ? 'visible' : 'hidden';
+    btnToday.addEventListener('click', () => goTo(Utils.currentCompetencia()));
+    row.appendChild(btnToday);
+
+    return row;
+  }
+
   function baseLista() {
     return Repo.filtrar({
-      start: filters.start, end: filters.end,
+      start: filters.competencia ? undefined : filters.start,
+      end: filters.competencia ? undefined : filters.end,
+      competencia: filters.competencia || undefined,
       categoriaId: filters.categoriaId || undefined, contaId: filters.contaId || undefined,
       cartaoId: filters.cartaoId || undefined, status: filters.status || undefined,
     });
