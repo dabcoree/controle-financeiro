@@ -5,7 +5,7 @@ const Lancamentos = (() => {
     { v: 'pix', l: 'Pix' }, { v: 'transferencia', l: 'Transferência bancária' }, { v: 'boleto', l: 'Boleto' },
   ];
 
-  let filters = { search: '', periodo: 'todos', start: null, end: null, competencia: null, tipo: '', categoriaId: '', contaId: '', cartaoId: '', status: '', ordenar: 'data_desc' };
+  let filters = { search: '', periodo: 'todos', start: null, end: null, competencia: null, tipo: '', categoriaId: '', contaId: '', cartaoId: '', status: '', ordenar: 'salario_venc' };
   let lockedTipo = null;
 
   // ---------------- Listagem ----------------
@@ -88,6 +88,7 @@ const Lancamentos = (() => {
     bar.appendChild(selStatus);
 
     const selOrd = Utils.el('select', {}, [
+      Utils.el('option', { value: 'salario_venc' }, 'Salários primeiro, depois por vencimento'),
       Utils.el('option', { value: 'data_desc' }, 'Data (mais recente)'),
       Utils.el('option', { value: 'data_asc' }, 'Data (mais antiga)'),
       Utils.el('option', { value: 'valor_desc' }, 'Maior valor'),
@@ -185,6 +186,12 @@ const Lancamentos = (() => {
     renderTable(document.getElementById('lanc-table-holder'), tipoFixo);
   }
 
+  function isSalario(l) {
+    if (l.tipo !== 'receita') return false;
+    const cat = Repo.categoriaById(l.categoriaId);
+    return !!(cat && cat.nome.trim().toLowerCase() === 'salário');
+  }
+
   function statusBadge(status) {
     return status === 'pago'
       ? Utils.el('span', { class: 'badge badge-success' }, [Utils.el('span', { class: 'badge-dot' }), 'Pago'])
@@ -214,6 +221,13 @@ const Lancamentos = (() => {
     });
 
     lista.sort((a, b) => {
+      if (filters.ordenar === 'salario_venc') {
+        const salA = isSalario(a) ? 0 : 1;
+        const salB = isSalario(b) ? 0 : 1;
+        if (salA !== salB) return salA - salB;
+        if (a.data !== b.data) return a.data.localeCompare(b.data);
+        return Number(b.valor) - Number(a.valor);
+      }
       if (filters.ordenar === 'data_desc') return b.data.localeCompare(a.data) || b.criadoEm?.localeCompare(a.criadoEm || '');
       if (filters.ordenar === 'data_asc') return a.data.localeCompare(b.data);
       if (filters.ordenar === 'valor_desc') return Number(b.valor) - Number(a.valor);
