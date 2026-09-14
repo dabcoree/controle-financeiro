@@ -138,11 +138,12 @@ const Lancamentos = (() => {
 
   function buildMonthNav(container, tipoFixo) {
     const row = Utils.el('div', { class: 'month-nav-row' });
-    const nav = Utils.el('div', { class: 'month-nav' });
+    const isActive = !!filters.competencia;
     const activeMonth = filters.competencia || Utils.currentCompetencia();
+    const nav = Utils.el('div', { class: `month-nav ${isActive ? 'active' : ''}` });
 
     const btnPrev = Utils.el('button', { type: 'button', 'aria-label': 'Mês anterior' }, '‹');
-    const label = Utils.el('span', { class: 'month-nav-label' }, monthCompetenciaLabel(activeMonth));
+    const label = Utils.el('span', { class: 'month-nav-label' }, isActive ? monthCompetenciaLabel(activeMonth) : 'Navegar por mês');
     const btnNext = Utils.el('button', { type: 'button', 'aria-label': 'Próximo mês' }, '›');
 
     function goTo(comp) {
