@@ -5,6 +5,7 @@
 - **Endereço separado:** a nova versão fica em `novo/` e usa os mesmos dados. O aplicativo atual não mudou.
 - **Tecnologia:** React e TypeScript, com valores calculados em centavos inteiros. O que está em `novo/` é a versão compilada.
 - **Banco, só acréscimos:** tabela `historico`, que registra cada inclusão, alteração e exclusão; função `gravar_lote`, que grava tudo ou nada; função `conferencia`, que calcula saldos, meses e faturas no servidor; regras que recusam lançamento sem valor positivo ou com tipo, situação ou mês inválido.
+- **Assistente:** responde saldo, contas a pagar, cartão, entradas, maiores gastos e fim das parcelas; cria lançamentos que se repetem todo mês; usa a categoria mais parecida; e pergunta qual quando há nomes iguais. Só grava depois da confirmação.
 
 ## Dezembro de 2026: correções de base
 
