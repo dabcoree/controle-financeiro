@@ -1,6 +1,12 @@
 # Alterações
 
-## Dezembro de 2026: aplicativo novo, em teste
+## Dezembro de 2026: aplicativo novo no endereço oficial
+
+- **Troca:** a nova versão passa a abrir no endereço principal, com os mesmos dados e o mesmo acesso. O endereço de teste, `novo/`, leva para ela.
+- **Versão anterior:** saiu do ar. O código continua no histórico, até o commit `7640483`.
+- **Início:** o gráfico do saldo fica num quadro próprio, separado da cor do menu, com título, legenda, escala de valores e os nomes dos maiores movimentos.
+
+## Dezembro de 2026: aplicativo novo, fase de teste
 
 - **Endereço separado:** a nova versão fica em `novo/` e usa os mesmos dados. O aplicativo atual não mudou.
 - **Tecnologia:** React e TypeScript, com valores calculados em centavos inteiros. O que está em `novo/` é a versão compilada.

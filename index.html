@@ -2,93 +2,22 @@
 <html lang="pt-BR">
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://gsthdcgeipzzweupdluu.supabase.co; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0b2a30">
+<meta name="robots" content="noindex">
+<meta name="author" content="David Barreto">
+<meta name="copyright" content="© 2026 David Barreto. Todos os direitos reservados.">
+<meta name="build" content="FC-202612231836-92bf03af">
 <title>Finance Control</title>
-<link rel="stylesheet" href="css/style.css?v=14">
+<link rel="icon" href="./icone.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="./icone-192.png">
+<link rel="manifest" href="./app.webmanifest">
+<script type="module" crossorigin src="./assets/index-DQ_u8h9K.js"></script>
+<link rel="stylesheet" crossorigin href="./assets/index-PSxXZR2c.css">
 </head>
 <body>
-
-<div class="boot" id="boot">
-  <div class="logo-mark">$</div>
-  <p id="boot-texto" role="status">Carregando seus dados…</p>
-  <button class="btn btn-primary" id="boot-tentar" hidden>Tentar de novo</button>
-</div>
-
-<div id="app">
-  <div class="sidebar-overlay" id="sidebar-overlay"></div>
-  <aside class="sidebar" id="sidebar">
-    <div class="sidebar-brand">
-      <div class="logo-mark">$</div>
-      <div class="brand-copy">
-        <div class="brand-text">Finance Control</div>
-        <div class="brand-sub">Sua vida financeira, organizada</div>
-      </div>
-    </div>
-    <nav class="sidebar-nav" id="sidebar-nav">
-      <!-- injetado via app.js -->
-    </nav>
-    <div class="sidebar-footer">
-      <div class="storage-indicator"><span class="dot"></span> <span id="storage-mode-label">Conectado</span></div>
-      <div class="credit-line">Desenvolvido por David Barreto,<br>com apoio da Claude (Anthropic)</div>
-    </div>
-  </aside>
-
-  <header class="header">
-    <button class="icon-btn menu-toggle" id="menu-toggle" title="Menu"></button>
-    <div class="header-title" id="header-title">Dashboard<span class="subtitle" id="header-subtitle">Visão geral das suas finanças</span></div>
-    <div class="search-box">
-      <span id="search-icon"></span>
-      <input type="text" id="global-search" placeholder="Pesquisar lançamentos, categorias..." autocomplete="off">
-      <div class="search-results" id="search-results"></div>
-    </div>
-    <button class="icon-btn" id="theme-toggle" title="Alternar tema claro/escuro"></button>
-    <button class="btn btn-primary" id="btn-novo-lancamento"><span id="plus-icon"></span> Novo lançamento</button>
-  </header>
-
-  <main class="main" id="main">
-    <section class="view" id="view-dashboard"></section>
-    <section class="view" id="view-lancamentos"></section>
-    <section class="view" id="view-receitas"></section>
-    <section class="view" id="view-despesas"></section>
-    <section class="view" id="view-cartoes"></section>
-    <section class="view" id="view-contas"></section>
-    <section class="view" id="view-categorias"></section>
-    <section class="view" id="view-planejamento"></section>
-    <section class="view" id="view-metas"></section>
-    <section class="view" id="view-investimentos"></section>
-    <section class="view" id="view-calendario"></section>
-    <section class="view" id="view-relatorios"></section>
-    <section class="view" id="view-insights"></section>
-    <section class="view" id="view-usuarios"></section>
-    <section class="view" id="view-configuracoes"></section>
-  </main>
-</div>
-
-<div id="modal-root"></div>
-<div id="toast-container"></div>
-
-<script src="js/vendor/chart.umd.min.js"></script>
-<script src="js/vendor/supabase.js"></script>
-<script src="js/icons.js?v=14"></script>
-<script src="js/utils.js?v=14"></script>
-<script src="js/supabase-config.js?v=14"></script>
-<script src="js/auth.js?v=14"></script>
-<script src="js/storage.js?v=14"></script>
-<script src="js/repo.js?v=14"></script>
-<script src="js/auth-ui.js?v=14"></script>
-<script src="js/admin.js?v=14"></script>
-<script src="js/dashboard.js?v=14"></script>
-<script src="js/lancamentos.js?v=14"></script>
-<script src="js/cartoes.js?v=14"></script>
-<script src="js/contas.js?v=14"></script>
-<script src="js/categorias.js?v=14"></script>
-<script src="js/planejamento.js?v=14"></script>
-<script src="js/metas.js?v=14"></script>
-<script src="js/investimentos.js?v=14"></script>
-<script src="js/calendario.js?v=14"></script>
-<script src="js/relatorios.js?v=14"></script>
-<script src="js/insights.js?v=14"></script>
-<script src="js/backup.js?v=14"></script>
-<script src="js/app.js?v=14"></script>
+<div id="raiz"></div>
+<noscript>Este aplicativo precisa de JavaScript para funcionar.</noscript>
 </body>
 </html>
