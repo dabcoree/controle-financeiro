@@ -1,5 +1,11 @@
 # Alterações
 
+## Dezembro de 2026: aplicativo novo, em teste
+
+- **Endereço separado:** a nova versão fica em `novo/` e usa os mesmos dados. O aplicativo atual não mudou.
+- **Tecnologia:** React e TypeScript, com valores calculados em centavos inteiros. O que está em `novo/` é a versão compilada.
+- **Banco, só acréscimos:** tabela `historico`, que registra cada inclusão, alteração e exclusão; função `gravar_lote`, que grava tudo ou nada; função `conferencia`, que calcula saldos, meses e faturas no servidor; regras que recusam lançamento sem valor positivo ou com tipo, situação ou mês inválido.
+
 ## Dezembro de 2026: correções de base
 
 - **Valores:** `1.250` passa a valer mil duzentos e cinquenta. Um valor ambíguo, como `1.25.000`, é recusado.
@@ -17,4 +23,4 @@
 - **Parcelas:** a última parcela sai com centavos exatos.
 - **Mais de 1.000 registros:** a leitura e o backup passam a trazer todos.
 
-Não houve mudança na estrutura do banco.
+As correções de base não mudaram a estrutura do banco.

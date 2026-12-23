@@ -22,6 +22,7 @@ A interface usa HTML, CSS e JavaScript. Os módulos em [`js/`](js/) organizam as
 | [`js/app.js`](js/app.js) | Inicialização e navegação da aplicação |
 | [`js/dashboard.js`](js/dashboard.js) | Visão geral e gráficos |
 | [`supabase/`](supabase/) | Esquema, migração e função administrativa |
+| [`novo/`](novo/) | Nova versão em teste, já compilada |
 
 ## Testes
 
