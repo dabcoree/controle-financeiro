@@ -68,9 +68,9 @@ begin
   end loop;
 end $$;
 
--- Garante que o admin existente (David) já tenha um perfil aprovado como admin
+-- Garante que o admin existente já tenha (troque o e-mail abaixo antes de rodar) um perfil aprovado como admin
 insert into profiles (id, email, nome, role, approved)
 select id, email, coalesce(raw_user_meta_data->>'nome', email), 'admin', true
 from auth.users
-where email = 'd_andrade1@hotmail.com'
+where email = 'SEU_EMAIL_DE_ADMIN'
 on conflict (id) do update set role = 'admin', approved = true;

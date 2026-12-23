@@ -6,9 +6,9 @@ const Repo = (() => {
   };
 
   async function loadAll() {
-    for (const store of Storage.STORES) {
-      cache[store] = await Storage.getAll(store);
-    }
+    // Todas as tabelas ao mesmo tempo; só troca o que está na tela quando todas chegarem.
+    const dados = await Promise.all(Storage.STORES.map(s => Storage.getAll(s)));
+    Storage.STORES.forEach((s, i) => { cache[s] = dados[i]; });
   }
 
   function contas() { return cache.contas.filter(c => c.status !== 'inativo'); }
@@ -230,7 +230,7 @@ const Repo = (() => {
         id: `${grupoId}_${i}`, // fixo por grupo: repetir o salvamento não duplica
         tipo: 'despesa',
         descricao: `${descricao} (${i}/${parcelasTotal})`,
-        valor: i === parcelasTotal ? valorParcela + resto : valorParcela,
+        valor: i === parcelasTotal ? Math.round((valorParcela + resto) * 100) / 100 : valorParcela,
         data: dataParcela,
         competencia,
         categoriaId, subcategoriaId,

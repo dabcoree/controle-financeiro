@@ -25,18 +25,20 @@ const AuthUI = (() => {
   }
 
   // ---------------- Fluxo principal ----------------
+  let liberado = false, ouvindo = false;
+  async function novaSenha() {
+    document.querySelector('.auth-screen')?.remove();
+    await new Promise((resolve) => renderSetNewPassword(resolve));
+    Auth.definirRecuperacao(false);
+  }
+
   async function gate() {
-    let liberado = false;
-    sb.auth.onAuthStateChange((event) => {
+    if (!ouvindo) sb.auth.onAuthStateChange((event) => {
       if (event !== 'PASSWORD_RECOVERY') return;
       Auth.definirRecuperacao(true);
       if (liberado) novaSenha(); // com o app já aberto; antes disso, quem mostra é o laço abaixo
     });
-    const novaSenha = async () => {
-      document.querySelector('.auth-screen')?.remove();
-      await new Promise((resolve) => renderSetNewPassword(resolve));
-      Auth.definirRecuperacao(false);
-    };
+    ouvindo = true;
 
     while (true) {
       if (!Auth.isLoggedIn()) {
@@ -70,6 +72,11 @@ const AuthUI = (() => {
 
     const errorBox = Utils.el('div', { class: 'auth-error', style: 'display:none' });
     form.appendChild(errorBox);
+    if (linkDeEmailVencido) {
+      errorBox.textContent = 'Este link venceu ou já foi usado. Peça outro em "Esqueci minha senha".';
+      errorBox.style.display = '';
+      linkDeEmailVencido = false;
+    }
 
     const btnEntrar = Utils.el('button', { class: 'btn btn-primary btn-block' }, 'Entrar');
     form.appendChild(btnEntrar);

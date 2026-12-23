@@ -5,11 +5,15 @@
 const Auth = (() => {
   let currentSession = null;
   let currentProfile = null;
+  let ouvindo = false;
 
   async function init() {
-    const { data } = await sb.auth.getSession();
+    const { data, error } = await sb.auth.getSession();
+    // Sem conexão para renovar o acesso não é o mesmo que estar deslogado.
+    if (error && !data.session && (error.name === 'AuthRetryableFetchError' || /fetch|network/i.test(error.message))) throw error;
     currentSession = data.session || null;
-    sb.auth.onAuthStateChange((_event, session) => { currentSession = session; });
+    if (!ouvindo) sb.auth.onAuthStateChange((_event, session) => { currentSession = session; });
+    ouvindo = true;
     return currentSession;
   }
 
@@ -77,7 +81,7 @@ const Auth = (() => {
   async function loadProfile() {
     if (!currentSession) { currentProfile = null; return null; }
     const { data, error } = await sb.from('profiles').select('*').eq('id', currentSession.user.id).maybeSingle();
-    if (error) { currentProfile = null; return null; }
+    if (error) throw error; // falha de leitura: quem chamou avisa e tenta de novo, sem deslogar
     currentProfile = data;
     return data;
   }

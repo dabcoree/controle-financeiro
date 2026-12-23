@@ -150,3 +150,9 @@ test('lê e exporta mais de 1.000 registros', async () => {
   const { Storage } = bancoFalso({ ...vazio, lancamentos: linhas('l', 2345) });
   assert.equal((await Storage.exportAll()).lancamentos.length, 2345);
 });
+
+for (const [total, n, esperado] of [[100, 3, [33.33, 33.33, 33.34]], [0.1, 3, [0.03, 0.03, 0.04]], [1000, 7, [142.86, 142.86, 142.86, 142.86, 142.86, 142.86, 142.84]]])
+  test(`dividir ${total} em ${n} parcelas dá centavos exatos`, () => {
+    const { Repo } = carregar(['utils.js', 'Utils'], ['repo.js', 'Repo']);
+    assert.equal(JSON.stringify(Repo.gerarParcelas({ descricao: 'x', valorTotal: total, parcelasTotal: n, dataCompra: '2026-12-01', formaPagamento: 'debito', contaId: 'a' }).map(l => l.valor)), JSON.stringify(esperado));
+  });

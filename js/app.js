@@ -161,7 +161,7 @@ const App = (() => {
     } else {
       document.documentElement.removeAttribute('data-theme');
     }
-    localStorage.setItem('cf_theme', theme);
+    localStorage.setItem('cf_theme', theme === 'dark' || theme === 'light' ? theme : 'auto');
     document.dispatchEvent(new Event('themechange'));
   }
   // Os gráficos guardam as cores de quando foram desenhados: ao trocar o tema, redesenha.
@@ -268,18 +268,36 @@ const App = (() => {
   }
 
   // ---------------- Init ----------------
+  // Entra e busca os dados. Se a conexão falhar, explica e espera a pessoa tentar de novo ou a internet voltar.
+  async function carregar() {
+    const texto = document.getElementById('boot-texto');
+    const botao = document.getElementById('boot-tentar');
+    for (;;) {
+      texto.textContent = 'Carregando seus dados…';
+      botao.hidden = true;
+      try {
+        if (navigator.onLine === false) throw new Error('Sem conexão');
+        await Auth.init();
+        await AuthUI.gate();
+        await Repo.loadAll();
+        return;
+      } catch (err) {
+        console.warn('Abertura não concluída:', err);
+        texto.textContent = 'Não foi possível carregar. Confira a internet e tente de novo. Seus dados continuam guardados.';
+        botao.hidden = false;
+        await new Promise(resolve => { botao.onclick = resolve; window.addEventListener('online', resolve, { once: true }); });
+      }
+    }
+  }
+
   async function init() {
-    await Auth.init();
-    await AuthUI.gate();
-    await Repo.loadAll();
+    document.addEventListener('themechange', onThemeChange);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onThemeChange); // tema automático
+    applyTheme(localStorage.getItem('cf_theme')); // antes de tudo, para o carregamento já sair no tema certo
+    await carregar();
 
     document.getElementById('storage-mode-label').textContent = `Conectado como ${Auth.getUsername() || Auth.getEmail() || ''}`;
 
-    document.addEventListener('themechange', onThemeChange);
-    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onThemeChange); // tema automático
-
-    const savedTheme = localStorage.getItem('cf_theme') || 'auto';
-    applyTheme(savedTheme === 'auto' ? null : savedTheme);
     document.getElementById('theme-toggle').addEventListener('click', toggleTheme);
 
     document.getElementById('plus-icon').innerHTML = Icons.plus;
@@ -290,6 +308,8 @@ const App = (() => {
 
     const initialRoute = (location.hash || '').replace('#/', '') || 'dashboard';
     navigate(VIEW_RENDERERS[initialRoute] ? initialRoute : 'dashboard');
+    document.getElementById('boot').hidden = true;
+    if (linkDeEmailVencido) Utils.toast('O link do e-mail venceu ou já foi usado. Você continua conectado.', 'warning');
 
     window.addEventListener('hashchange', () => {
       const route = (location.hash || '').replace('#/', '') || 'dashboard';

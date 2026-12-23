@@ -607,6 +607,18 @@ select { cursor: pointer; appearance: none; background-image: url("data:image/sv
   display: flex; align-items: center; justify-content: center; padding: 20px;
   animation: fadeIn .18s ease;
 }
+/* Abertura: cobre o aplicativo até os dados chegarem (fica abaixo do login) */
+.boot {
+  position: fixed; inset: 0; background: var(--bg); z-index: 900; padding: 20px;
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px;
+}
+.boot[hidden], .boot [hidden] { display: none; }
+.boot p { max-width: 320px; text-align: center; font-size: 13.5px; line-height: 1.55; color: var(--text-muted); }
+.boot .logo-mark {
+  width: 48px; height: 48px; border-radius: 14px;
+  background: linear-gradient(135deg, var(--primary), #8b5cf6);
+  color: #fff; display: flex; align-items: center; justify-content: center; font-weight: 800; font-size: 22px;
+}
 .auth-card {
   width: 100%; max-width: 380px; background: var(--bg-elevated); border: 1px solid var(--border);
   border-radius: var(--radius-lg); padding: 32px 28px; box-shadow: var(--shadow-lg);

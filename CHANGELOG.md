@@ -12,6 +12,9 @@
 - **Metas:** podem ser salvas sem prazo.
 - **Recuperação de senha:** o link fica na tela de nova senha até ela ser salva.
 - **Tema:** trocar o tema redesenha os gráficos.
+- **Abertura:** mostra "Carregando" e busca todos os dados ao mesmo tempo. Sem conexão, o app explica, mantém a pessoa conectada e deixa tentar de novo.
+- **Link de senha vencido:** a tela de login explica o que aconteceu e como pedir outro.
+- **Parcelas:** a última parcela sai com centavos exatos.
 - **Mais de 1.000 registros:** a leitura e o backup passam a trazer todos.
 
 Não houve mudança na estrutura do banco.

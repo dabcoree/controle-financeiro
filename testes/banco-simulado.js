@@ -1,5 +1,6 @@
 /* Banco simulado para os testes: dados fictícios, em memória. Substitui js/vendor/supabase.js.
-   Controles em window.__sim: fail, failOn ('upsert:lancamentos'), gravaMasFalha, lat, maxRows. */
+   Controles em window.__sim: fail, failOn ('upsert:lancamentos'), gravaMasFalha, lat, maxRows.
+   No endereço, para valer desde a abertura: ?segura (nada responde até __sim.soltar()), ?falhaEm=select:profiles, ?semSessao (renovar o acesso falha), ?deslogado. */
 (() => {
   // Data fixa, para os testes darem o mesmo resultado em qualquer dia.
   const RealDate = Date;
@@ -12,7 +13,9 @@
   const param = (p) => location.search.includes(p);
   const DB = { contas: [], cartoes: [], categorias: [], lancamentos: [], orcamentos: [], metas: [], investimentos: [],
     profiles: [{ id: 'u1', email: 'teste@exemplo.test', nome: 'Usuário Teste', role: 'admin', approved: true, created_at: '2026-01-01' }] };
-  const S = window.__sim = { DB, fail: false, failOn: null, gravaMasFalha: false, lat: 60, maxRows: 1000, log: [], senhas: [] };
+  const endereco = new URLSearchParams(location.search);
+  const S = window.__sim = { DB, fail: false, failOn: endereco.get('falhaEm'), semSessao: param('semSessao'), gravaMasFalha: false, lat: 60, emCurso: 0, pico: 0, maxRows: 1000, log: [], senhas: [] };
+  const solto = param('segura') ? new Promise(r => { S.soltar = r; }) : null;
   const DATAS = { metas: ['data_limite'], lancamentos: ['data'], investimentos: ['data'] };
   const erro = (m) => ({ data: null, error: { message: m } });
 
@@ -35,7 +38,9 @@
   }
 
   async function executar(t, st) {
-    await new Promise(r => setTimeout(r, S.lat));
+    S.pico = Math.max(S.pico, ++S.emCurso);
+    await solto; await new Promise(r => setTimeout(r, S.lat));
+    S.emCurso--;
     S.log.push(`${st.op}:${t}`);
     if (S.fail || S.failOn === `${st.op}:${t}`) return erro('TypeError: Failed to fetch');
     const casa = r => st.f.every(f => f(r));
@@ -72,7 +77,7 @@
       pronto = new Promise(r => setTimeout(() => { ouvintes.forEach(f => f('PASSWORD_RECOVERY', sess)); r(); }, 0));
     }
     return { from, auth: {
-      getSession: async () => { await pronto; return { data: { session: sessao } }; },
+      getSession: async () => { await pronto; if (S.semSessao) return { data: { session: null }, error: { name: 'AuthRetryableFetchError', message: 'Failed to fetch' } }; return { data: { session: sessao } }; },
       onAuthStateChange(f) { ouvintes.push(f); return {}; },
       signOut: async () => { sessao = null; },
       signInWithPassword: async () => ({ data: { session: null }, error: new Error('Invalid login credentials') }),
