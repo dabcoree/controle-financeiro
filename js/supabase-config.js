@@ -6,6 +6,9 @@ const SUPABASE_CONFIG = {
   anonKey: 'sb_publishable_2hKK1ZxuItq894a2MK9LHA_nhHuQo52',
 };
 
+// O link de recuperação de senha chega no endereço e o supabase-js o limpa ao iniciar: guarda antes.
+if (/[#&]type=recovery/.test(location.hash)) sessionStorage.setItem('cf_recuperacao', '1');
+
 const sb = window.supabase.createClient(SUPABASE_CONFIG.url, SUPABASE_CONFIG.anonKey, {
   auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true }
 });

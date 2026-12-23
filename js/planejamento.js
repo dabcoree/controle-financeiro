@@ -98,6 +98,7 @@ const Planejamento = (() => {
 
   function openForm(orc = null) {
     const isEdit = !!orc;
+    const novoId = Utils.uid('orc');
     const o = orc ? { ...orc } : { competencia: mesSelecionado, categoriaId: '', valorPrevisto: '' };
 
     const body = Utils.el('div');
@@ -134,7 +135,7 @@ const Planejamento = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar orçamento');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       let valid = true;
       [fCat, fValor].forEach(f => f.classList.remove('has-error'));
       if (!selCat.value) { fCat.classList.add('has-error'); valid = false; }
@@ -144,17 +145,17 @@ const Planejamento = (() => {
 
       if (!isEdit) {
         const jaExiste = Repo.orcamentos().some(x => x.competencia === comp && x.categoriaId === selCat.value);
-        if (jaExiste) { fCat.classList.add('has-error'); Utils.toast('Já existe um orçamento para essa categoria neste mês. Edite o valor existente.', 'error'); return; }
+        if (jaExiste) { fCat.classList.add('has-error'); Utils.toast('Já existe um orçamento para essa categoria neste mês. Edite o valor existente.', 'error'); return false; }
       }
-      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return; }
+      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return false; }
 
-      const registro = { id: isEdit ? orc.id : Utils.uid('orc'), competencia: comp, categoriaId: selCat.value, valorPrevisto: valor };
+      const registro = { id: isEdit ? orc.id : novoId, competencia: comp, categoriaId: selCat.value, valorPrevisto: valor };
       await Repo.add('orcamentos', registro);
       Utils.toast('Orçamento salvo com sucesso.', 'success');
       App.Modal.close();
       mesSelecionado = comp;
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: isEdit ? 'Editar orçamento' : 'Definir orçamento', body, footer, size: 'modal-sm' });
   }
@@ -163,7 +164,7 @@ const Planejamento = (() => {
     const cat = Repo.categoriaById(o.categoriaId);
     const ok = await Utils.confirmDialog(`Deseja realmente excluir o orçamento de "${cat ? cat.nome : 'categoria'}" para ${Utils.competenciaLabel(o.competencia)}?`, 'Excluir orçamento');
     if (!ok) return;
-    await Repo.del('orcamentos', o.id);
+    if (!await Utils.executar(() => Repo.del('orcamentos', o.id))) return;
     Utils.toast('Orçamento excluído com sucesso.', 'success');
     App.refreshCurrentView();
   }

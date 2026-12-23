@@ -4,6 +4,7 @@
    Segurança: cada usuário só enxerga/altera as próprias linhas (Row Level Security no banco). */
 const Storage = (() => {
   const STORES = ['contas', 'cartoes', 'categorias', 'lancamentos', 'orcamentos', 'metas', 'investimentos'];
+  const PAGINA = 1000;
 
   function camelToSnake(str) { return str.replace(/[A-Z]/g, m => '_' + m.toLowerCase()); }
   function snakeToCamel(str) { return str.replace(/_([a-z0-9])/g, (_, c) => c.toUpperCase()); }
@@ -36,7 +37,15 @@ const Storage = (() => {
     assertTable(store);
     const { data, error } = await sb.from(store).select('*');
     if (error) throw error;
-    return (data || []).map(fromRow);
+    if ((data || []).length < PAGINA) return (data || []).map(fromRow);
+    // O servidor devolve no máximo 1.000 linhas por consulta: acima disso, lê em páginas.
+    const linhas = [];
+    for (let i = 0; ; i += PAGINA) {
+      const pag = await sb.from(store).select('*').order('id').range(i, i + PAGINA - 1);
+      if (pag.error) throw pag.error;
+      linhas.push(...(pag.data || []));
+      if ((pag.data || []).length < PAGINA) return linhas.map(fromRow);
+    }
   }
 
   async function get(store, id) {
@@ -70,9 +79,10 @@ const Storage = (() => {
 
   async function removeMany(store, ids) {
     assertTable(store);
-    if (!ids.length) return true;
-    const { error } = await sb.from(store).delete().in('id', ids);
-    if (error) throw error;
+    for (let i = 0; i < ids.length; i += 100) { // em lotes, para o endereço da consulta não ficar longo demais
+      const { error } = await sb.from(store).delete().in('id', ids.slice(i, i + 100));
+      if (error) throw error;
+    }
     return true;
   }
 
@@ -92,11 +102,14 @@ const Storage = (() => {
 
   async function importAll(data) {
     if (!data || typeof data !== 'object') throw new Error('Arquivo de backup inválido.');
-    for (const store of STORES) {
-      if (Array.isArray(data[store])) {
-        await clearStore(store);
-        if (data[store].length) await putMany(store, data[store]);
-      }
+    const stores = STORES.filter(s => Array.isArray(data[s]));
+    if (stores.some(s => data[s].some(item => !item || typeof item !== 'object' || !item.id))) throw new Error('Arquivo de backup inválido.');
+    // Primeiro grava tudo o que está no arquivo; só depois remove o que não está nele.
+    // Se a conexão cair no meio, nada do que existia foi apagado e basta repetir.
+    for (const store of stores) await putMany(store, data[store]);
+    for (const store of [...stores].reverse()) { // lançamentos antes das categorias e contas que eles usam
+      const manter = new Set(data[store].map(i => i.id));
+      await removeMany(store, (await getAll(store)).map(i => i.id).filter(id => !manter.has(id)));
     }
     return true;
   }

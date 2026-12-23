@@ -13,11 +13,16 @@ const Utils = (() => {
   function parseMoneyInput(str) {
     if (typeof str === 'number') return str;
     if (!str) return 0;
-    // aceita "1.250,50" ou "1250.50" ou "1250,50"
+    // aceita "1.250", "1.250,50", "1250,50", "1250.50" e "1,250.50"
     let s = String(str).trim();
     s = s.replace(/[R$\s]/g, '');
-    if (s.includes(',') ) {
-      s = s.replace(/\./g, '').replace(',', '.');
+    if (s.includes(',')) {
+      const decimalComPonto = s.lastIndexOf('.') > s.lastIndexOf(',');
+      s = decimalComPonto ? s.replace(/,/g, '') : s.replace(/\./g, '').replace(',', '.');
+    } else if (/^-?[1-9]\d{0,2}(\.\d{3})+$/.test(s)) {
+      s = s.replace(/\./g, ''); // só pontos de milhar
+    } else if (s.split('.').length > 2) {
+      return 0; // "1.25.000" é ambíguo: melhor pedir de novo do que adivinhar
     }
     const n = parseFloat(s);
     return isNaN(n) ? 0 : n;
@@ -144,6 +149,30 @@ const Utils = (() => {
     });
   }
 
+  function mensagemDeErro(err) {
+    const semConexao = navigator.onLine === false || /failed to fetch|networkerror|load failed|fetch failed/i.test(err?.message || '');
+    return semConexao
+      ? 'Sem conexão com a internet. Nada mudou na tela: tente de novo quando a conexão voltar.'
+      : 'Não foi possível concluir. Tente de novo em instantes.';
+  }
+
+  /* Executa uma gravação: trava o botão enquanto ela acontece (duplo clique não repete) e avisa se falhar.
+     A ação devolve false quando a validação não passou. Depois de um sucesso o botão continua travado,
+     porque o formulário está fechando. */
+  async function executar(acao, botao = null) {
+    if (botao?.disabled) return false;
+    if (botao) botao.disabled = true;
+    let ok = false;
+    try {
+      ok = (await acao()) !== false;
+    } catch (err) {
+      console.warn('Gravação não concluída:', err);
+      toast(mensagemDeErro(err), 'error');
+    }
+    if (botao && !ok) botao.disabled = false;
+    return ok;
+  }
+
   function debounce(fn, wait = 250) {
     let t;
     return (...args) => {
@@ -203,6 +232,6 @@ const Utils = (() => {
   return {
     uid, formatMoney, parseMoneyInput, formatDateBR, todayISO, dateToISO,
     competenciaFromISO, competenciaLabel, monthName, addMonthsToCompetencia, addMonthsToISO,
-    currentCompetencia, el, escapeHtml, toast, confirmDialog, debounce, dateRangeFor
+    currentCompetencia, el, escapeHtml, toast, confirmDialog, executar, mensagemDeErro, debounce, dateRangeFor
   };
 })();

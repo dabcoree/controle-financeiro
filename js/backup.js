@@ -88,7 +88,7 @@ const Backup = (() => {
     rowExport.appendChild(Utils.el('div', {}, [Utils.el('div', { class: 'settings-label' }, 'Exportar backup'), Utils.el('div', { class: 'settings-desc' }, 'Gera um arquivo .json com todos os seus dados para guardar em local seguro')]));
     const btnExport = Utils.el('button', { class: 'btn btn-secondary' }, []);
     btnExport.innerHTML = Icons.download + ' <span>Exportar Backup</span>';
-    btnExport.addEventListener('click', exportarBackup);
+    btnExport.addEventListener('click', () => Utils.executar(exportarBackup));
     rowExport.appendChild(btnExport);
     secBackup.appendChild(rowExport);
 
@@ -155,22 +155,23 @@ const Backup = (() => {
         Utils.toast('Arquivo de backup inválido. Verifique se o arquivo é um JSON exportado por este sistema.', 'error');
         return;
       }
-      const storesValidos = Storage.STORES.some(s => Array.isArray(data[s]));
-      if (!data || typeof data !== 'object' || !storesValidos) {
+      if (!data || !Storage.STORES.some(s => Array.isArray(data[s]))) {
         Utils.toast('Arquivo de backup inválido. Verifique se o arquivo é um JSON exportado por este sistema.', 'error');
         return;
       }
-      const ok = await Utils.confirmDialog('Restaurar este backup substituirá TODOS os dados atuais da plataforma. Esta ação não pode ser desfeita. Deseja continuar?', 'Restaurar backup');
+      const ok = await Utils.confirmDialog(`O arquivo tem ${(data.lancamentos || []).length} lançamentos e hoje você tem ${Repo.lancamentos().length}. Restaurar substitui TODOS os dados atuais pelos do arquivo. Antes, vamos baixar uma cópia do que existe hoje. Deseja continuar?`, 'Restaurar backup');
       if (!ok) return;
-      try {
+      const feito = await Utils.executar(async () => {
+        await exportarBackup();
         await Storage.importAll(data);
         await Repo.loadAll();
-        Utils.toast('Backup restaurado com sucesso.', 'success');
-        App.refreshCurrentView();
-      } catch (err) {
-        console.error(err);
-        Utils.toast('Não foi possível restaurar o backup. O arquivo pode estar corrompido.', 'error');
+      });
+      if (!feito) {
+        Utils.toast('A restauração não terminou. Repita com o mesmo arquivo. A cópia que acabou de ser baixada guarda o que você tinha antes.', 'warning');
+        return;
       }
+      Utils.toast('Backup restaurado com sucesso.', 'success');
+      App.refreshCurrentView();
     };
     reader.onerror = () => Utils.toast('Não foi possível ler o arquivo selecionado.', 'error');
     reader.readAsText(file);
@@ -179,8 +180,7 @@ const Backup = (() => {
   async function limparDemo() {
     const ok = await Utils.confirmDialog('Isso removerá PERMANENTEMENTE todos os seus dados (lançamentos, contas, cartões, categorias, metas, orçamentos e investimentos). Esta ação não pode ser desfeita. Deseja continuar?', 'Apagar todos os meus dados');
     if (!ok) return;
-    await Storage.wipeAll();
-    await Repo.loadAll();
+    if (!await Utils.executar(async () => { await Storage.wipeAll(); await Repo.loadAll(); })) return;
     Utils.toast('Todos os seus dados foram removidos.', 'success');
     App.refreshCurrentView();
   }

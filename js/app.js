@@ -162,7 +162,12 @@ const App = (() => {
       document.documentElement.removeAttribute('data-theme');
     }
     localStorage.setItem('cf_theme', theme);
+    document.dispatchEvent(new Event('themechange'));
+  }
+  // Os gráficos guardam as cores de quando foram desenhados: ao trocar o tema, redesenha.
+  function onThemeChange() {
     updateThemeIcon();
+    if (currentRoute === 'dashboard' && document.querySelector('#view-dashboard canvas')) refreshCurrentView();
   }
   function updateThemeIcon() {
     const current = document.documentElement.getAttribute('data-theme');
@@ -269,6 +274,9 @@ const App = (() => {
     await Repo.loadAll();
 
     document.getElementById('storage-mode-label').textContent = `Conectado como ${Auth.getUsername() || Auth.getEmail() || ''}`;
+
+    document.addEventListener('themechange', onThemeChange);
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', onThemeChange); // tema automático
 
     const savedTheme = localStorage.getItem('cf_theme') || 'auto';
     applyTheme(savedTheme === 'auto' ? null : savedTheme);

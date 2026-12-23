@@ -85,6 +85,7 @@ const Metas = (() => {
 
   function openForm(meta = null) {
     const isEdit = !!meta;
+    const novoId = Utils.uid('meta');
     const m = meta ? { ...meta } : { nome: '', valorObjetivo: '', valorAtual: '0', dataLimite: '', categoria: '', observacao: '' };
 
     const body = Utils.el('div');
@@ -126,24 +127,24 @@ const Metas = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar meta');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       let valid = true;
       [fNome, fObjetivo].forEach(f => f.classList.remove('has-error'));
       if (!inNome.value.trim()) { fNome.classList.add('has-error'); valid = false; }
       const objetivo = Utils.parseMoneyInput(inObjetivo.value);
       if (!objetivo || objetivo <= 0) { fObjetivo.classList.add('has-error'); valid = false; }
-      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return; }
+      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return false; }
 
       const registro = {
-        id: isEdit ? meta.id : Utils.uid('meta'), nome: inNome.value.trim(), valorObjetivo: objetivo,
-        valorAtual: Utils.parseMoneyInput(inAtual.value || '0'), dataLimite: inData.value || '',
+        id: isEdit ? meta.id : novoId, nome: inNome.value.trim(), valorObjetivo: objetivo,
+        valorAtual: Utils.parseMoneyInput(inAtual.value || '0'), dataLimite: inData.value || null,
         categoria: inCat.value.trim(), observacao: inObs.value.trim()
       };
       await Repo.add('metas', registro);
       Utils.toast(isEdit ? 'Meta atualizada com sucesso.' : 'Meta criada com sucesso.', 'success');
       App.Modal.close();
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: isEdit ? 'Editar meta' : 'Nova meta financeira', body, footer });
   }
@@ -160,14 +161,14 @@ const Metas = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Atualizar meta');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       const delta = Utils.parseMoneyInput(inValor.value);
       const valorFinal = Math.max(0, Number(meta.valorAtual) + delta);
       await Repo.add('metas', { ...meta, valorAtual: valorFinal });
       Utils.toast('Progresso da meta atualizado.', 'success');
       App.Modal.close();
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: `Atualizar progresso — ${meta.nome}`, body, footer, size: 'modal-sm' });
   }
@@ -175,7 +176,7 @@ const Metas = (() => {
   async function excluir(m) {
     const ok = await Utils.confirmDialog(`Deseja realmente excluir a meta "${m.nome}"?`, 'Excluir meta');
     if (!ok) return;
-    await Repo.del('metas', m.id);
+    if (!await Utils.executar(() => Repo.del('metas', m.id))) return;
     Utils.toast('Meta excluída com sucesso.', 'success');
     App.refreshCurrentView();
   }

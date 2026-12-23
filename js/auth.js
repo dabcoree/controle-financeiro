@@ -13,6 +13,12 @@ const Auth = (() => {
     return currentSession;
   }
 
+  // Enquanto houver recuperação pendente, o app só mostra a tela de nova senha.
+  function emRecuperacao() { return sessionStorage.getItem('cf_recuperacao') === '1'; }
+  function definirRecuperacao(ativa) {
+    if (ativa) sessionStorage.setItem('cf_recuperacao', '1'); else sessionStorage.removeItem('cf_recuperacao');
+  }
+
   function isLoggedIn() { return !!currentSession; }
 
   async function signUp({ nome, email, password }) {
@@ -48,6 +54,7 @@ const Auth = (() => {
 
   async function logOut() {
     await sb.auth.signOut();
+    definirRecuperacao(false);
     currentSession = null;
     currentProfile = null;
   }
@@ -129,7 +136,7 @@ const Auth = (() => {
   }
 
   return {
-    init, isLoggedIn, signUp, logIn, logOut, sendPasswordReset, updatePassword,
+    init, isLoggedIn, emRecuperacao, definirRecuperacao, signUp, logIn, logOut, sendPasswordReset, updatePassword,
     loadProfile, getProfile, isApproved, isAdmin,
     listPendingUsers, listApprovedUsers, approveUser, revokeUser, adminResetPassword, adminDeleteUser,
     getCurrentUser, getUsername, getEmail

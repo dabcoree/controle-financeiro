@@ -103,6 +103,7 @@ const Investimentos = (() => {
 
   function openForm(inv = null) {
     const isEdit = !!inv;
+    const novoId = Utils.uid('inv');
     const i = inv ? { ...inv } : { nome: '', tipo: 'renda_fixa', instituicao: '', valorInvestido: '', valorAtual: '', data: Utils.todayISO() };
 
     const body = Utils.el('div');
@@ -146,25 +147,25 @@ const Investimentos = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar investimento');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       let valid = true;
       [fNome, fInvestido].forEach(f => f.classList.remove('has-error'));
       if (!inNome.value.trim()) { fNome.classList.add('has-error'); valid = false; }
       const investido = Utils.parseMoneyInput(inInvestido.value);
       if (!investido || investido <= 0) { fInvestido.classList.add('has-error'); valid = false; }
-      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return; }
+      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return false; }
 
       const atual = Utils.parseMoneyInput(inAtual.value) || investido;
       const rentabilidade = investido > 0 ? ((atual - investido) / investido) * 100 : 0;
       const registro = {
-        id: isEdit ? inv.id : Utils.uid('inv'), nome: inNome.value.trim(), tipo: selTipo.value, instituicao: inInst.value.trim(),
+        id: isEdit ? inv.id : novoId, nome: inNome.value.trim(), tipo: selTipo.value, instituicao: inInst.value.trim(),
         valorInvestido: investido, valorAtual: atual, data: inData.value || Utils.todayISO(), rentabilidade
       };
       await Repo.add('investimentos', registro);
       Utils.toast(isEdit ? 'Investimento atualizado com sucesso.' : 'Investimento cadastrado com sucesso.', 'success');
       App.Modal.close();
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: isEdit ? 'Editar investimento' : 'Novo investimento', body, footer });
   }
@@ -172,7 +173,7 @@ const Investimentos = (() => {
   async function excluir(i) {
     const ok = await Utils.confirmDialog(`Deseja realmente excluir o investimento "${i.nome}"?`, 'Excluir investimento');
     if (!ok) return;
-    await Repo.del('investimentos', i.id);
+    if (!await Utils.executar(() => Repo.del('investimentos', i.id))) return;
     Utils.toast('Investimento excluído com sucesso.', 'success');
     App.refreshCurrentView();
   }

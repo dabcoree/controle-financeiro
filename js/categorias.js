@@ -92,6 +92,7 @@ const Categorias = (() => {
 
   function openForm(cat = null) {
     const isEdit = !!cat;
+    const novoId = Utils.uid('cat');
     const c = cat ? { ...cat } : { nome: '', tipo: 'despesa', status: 'ativo', subcategorias: [] };
 
     const body = Utils.el('div');
@@ -129,21 +130,22 @@ const Categorias = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar categoria');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       fNome.classList.remove('has-error');
-      if (!inNome.value.trim()) { fNome.classList.add('has-error'); Utils.toast('Informe o nome da categoria.', 'error'); return; }
-      const registro = { id: isEdit ? cat.id : Utils.uid('cat'), nome: inNome.value.trim(), tipo: c.tipo, status: c.status, subcategorias: c.subcategorias || [] };
+      if (!inNome.value.trim()) { fNome.classList.add('has-error'); Utils.toast('Informe o nome da categoria.', 'error'); return false; }
+      const registro = { id: isEdit ? cat.id : novoId, nome: inNome.value.trim(), tipo: c.tipo, status: c.status, subcategorias: c.subcategorias || [] };
       await Repo.add('categorias', registro);
       Utils.toast(isEdit ? 'Categoria atualizada com sucesso.' : 'Categoria criada com sucesso.', 'success');
       App.Modal.close();
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: isEdit ? 'Editar categoria' : 'Nova categoria', body, footer, size: 'modal-sm' });
   }
 
   function openSubForm(cat, sub = null) {
     const isEdit = !!sub;
+    const novoId = Utils.uid('sub');
     const body = Utils.el('div');
     const fNome = ff('', 'Nome da subcategoria');
     const inNome = Utils.el('input', { type: 'text', value: sub ? sub.nome : '', placeholder: 'Ex: Aluguel' });
@@ -168,22 +170,22 @@ const Categorias = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       fNome.classList.remove('has-error');
-      if (!inNome.value.trim()) { fNome.classList.add('has-error'); Utils.toast('Informe o nome da subcategoria.', 'error'); return; }
+      if (!inNome.value.trim()) { fNome.classList.add('has-error'); Utils.toast('Informe o nome da subcategoria.', 'error'); return false; }
       const catAtual = Repo.categoriaById(cat.id);
       const subs = [...(catAtual.subcategorias || [])];
       if (isEdit) {
         const idx = subs.findIndex(s => s.id === sub.id);
         if (idx >= 0) subs[idx] = { ...subs[idx], nome: inNome.value.trim(), status: statusSub };
       } else {
-        subs.push({ id: Utils.uid('sub'), nome: inNome.value.trim(), status: 'ativo' });
+        subs.push({ id: novoId, nome: inNome.value.trim(), status: 'ativo' });
       }
       await Repo.add('categorias', { ...catAtual, subcategorias: subs });
       Utils.toast('Subcategoria salva com sucesso.', 'success');
       App.Modal.close();
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: isEdit ? 'Editar subcategoria' : `Nova subcategoria em "${cat.nome}"`, body, footer, size: 'modal-sm' });
   }
@@ -195,7 +197,7 @@ const Categorias = (() => {
       : `Deseja realmente excluir a categoria "${cat.nome}" e todas as suas subcategorias?`;
     const ok = await Utils.confirmDialog(msg, 'Excluir categoria');
     if (!ok) return;
-    await Repo.del('categorias', cat.id);
+    if (!await Utils.executar(() => Repo.del('categorias', cat.id))) return;
     Utils.toast('Categoria excluída com sucesso.', 'success');
     App.refreshCurrentView();
   }
@@ -209,7 +211,7 @@ const Categorias = (() => {
     if (!ok) return;
     const catAtual = Repo.categoriaById(cat.id);
     const subs = (catAtual.subcategorias || []).filter(s => s.id !== sub.id);
-    await Repo.add('categorias', { ...catAtual, subcategorias: subs });
+    if (!await Utils.executar(() => Repo.add('categorias', { ...catAtual, subcategorias: subs }))) return;
     Utils.toast('Subcategoria excluída com sucesso.', 'success');
     App.refreshCurrentView();
   }

@@ -23,6 +23,16 @@ A interface usa HTML, CSS e JavaScript. Os módulos em [`js/`](js/) organizam as
 | [`js/dashboard.js`](js/dashboard.js) | Visão geral e gráficos |
 | [`supabase/`](supabase/) | Esquema, migração e função administrativa |
 
+## Testes
+
+Os testes usam dados fictícios e um banco simulado. Precisam do Node 22 ou mais novo e do Edge ou Chrome:
+
+```
+node --test "testes/*.test.mjs"
+```
+
+As mudanças de cada versão estão em [`CHANGELOG.md`](CHANGELOG.md).
+
 A versão publicada abre na tela de acesso. Para uma instalação independente, use um projeto Supabase próprio e revise o esquema, as políticas de acesso e a configuração de autenticação antes de conectar a interface.
 
 Desenvolvido por [David Barreto](https://github.com/dabcoree).

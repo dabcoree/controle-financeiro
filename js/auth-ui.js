@@ -26,17 +26,24 @@ const AuthUI = (() => {
 
   // ---------------- Fluxo principal ----------------
   async function gate() {
+    let liberado = false;
     sb.auth.onAuthStateChange((event) => {
-      if (event === 'PASSWORD_RECOVERY') {
-        document.querySelector('.auth-screen')?.remove();
-        new Promise((resolve) => renderSetNewPassword(resolve));
-      }
+      if (event !== 'PASSWORD_RECOVERY') return;
+      Auth.definirRecuperacao(true);
+      if (liberado) novaSenha(); // com o app já aberto; antes disso, quem mostra é o laço abaixo
     });
+    const novaSenha = async () => {
+      document.querySelector('.auth-screen')?.remove();
+      await new Promise((resolve) => renderSetNewPassword(resolve));
+      Auth.definirRecuperacao(false);
+    };
 
     while (true) {
       if (!Auth.isLoggedIn()) {
+        Auth.definirRecuperacao(false); // link vencido ou sessão encerrada
         await new Promise((resolve) => renderLogin(resolve));
       }
+      if (Auth.emRecuperacao()) await novaSenha();
       const profile = await Auth.loadProfile();
       if (!profile) {
         await Auth.logOut();
@@ -47,7 +54,9 @@ const AuthUI = (() => {
         if (action === 'logout') { await Auth.logOut(); }
         continue;
       }
+      if (Auth.emRecuperacao()) continue;
       document.querySelector('.auth-screen')?.remove();
+      liberado = true;
       return true;
     }
   }

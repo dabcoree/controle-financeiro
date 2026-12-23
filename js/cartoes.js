@@ -44,6 +44,8 @@ const Cartoes = (() => {
     const pctUso = c.limite > 0 ? Math.min(100, (limiteUtilizado / Number(c.limite)) * 100) : 0;
     const comprometido6m = Repo.totalComprometidoProximosMeses(c.id, 6);
 
+    const rotuloFatura = (comp) => Utils.competenciaLabel(comp) + (Repo.faturaCartao(c.id, comp) > 0 && Repo.faturaEmAberto(c.id, comp) === 0 ? ' · paga' : '');
+
     const wrap = Utils.el('div', { class: 'card' });
 
     const visual = Utils.el('div', { class: 'credit-card-visual', style: `background:linear-gradient(135deg, ${c.cor}, ${shade(c.cor, -25)})` });
@@ -72,8 +74,8 @@ const Cartoes = (() => {
     body.appendChild(barRow);
 
     const stats = Utils.el('div', { class: 'grid-2', style: 'gap:10px' });
-    stats.appendChild(miniStat('Fatura atual', Utils.formatMoney(faturaAtual), Utils.competenciaLabel(compAtual)));
-    stats.appendChild(miniStat('Próxima fatura', Utils.formatMoney(faturaProxima), Utils.competenciaLabel(compProxima)));
+    stats.appendChild(miniStat('Fatura atual', Utils.formatMoney(faturaAtual), rotuloFatura(compAtual)));
+    stats.appendChild(miniStat('Próxima fatura', Utils.formatMoney(faturaProxima), rotuloFatura(compProxima)));
     stats.appendChild(miniStat('Fechamento', `Dia ${c.diaFechamento}`, 'de cada mês'));
     stats.appendChild(miniStat('Vencimento', `Dia ${c.diaVencimento}`, 'de cada mês'));
     body.appendChild(stats);
@@ -88,6 +90,11 @@ const Cartoes = (() => {
     btnEdit.addEventListener('click', () => openForm(c));
     const btnDel = Utils.el('button', { class: 'icon-btn btn-sm', title: 'Excluir' }, []); btnDel.innerHTML = Icons.trash;
     btnDel.addEventListener('click', () => excluir(c));
+    if (Repo.faturasEmAberto(c.id).length) {
+      const btnPagar = Utils.el('button', { class: 'btn btn-primary btn-sm' }, 'Pagar fatura');
+      btnPagar.addEventListener('click', () => openPagamento(c));
+      actions.appendChild(btnPagar);
+    }
     actions.appendChild(btnDetalhes); actions.appendChild(btnEdit); actions.appendChild(btnDel);
     body.appendChild(actions);
 
@@ -156,8 +163,51 @@ const Cartoes = (() => {
     App.Modal.open({ title: `Detalhes — ${c.nome}`, body, footer, size: 'modal-lg' });
   }
 
+  // Paga a fatura inteira em aberto ou, com "pagamento", corrige a conta e a data de um já registrado.
+  function openPagamento(cartao, pagamento = null) {
+    if (!cartao) { Utils.toast('O cartão deste pagamento foi excluído. Se precisar, exclua o pagamento.', 'warning'); return; }
+    const novoId = Utils.uid('lanc');
+    const faturas = pagamento ? [{ competencia: pagamento.competencia, valor: pagamento.valor }] : Repo.faturasEmAberto(cartao.id);
+    const body = Utils.el('div', { class: 'form-grid cols-1' });
+    const campo = (label, input, erro) => {
+      const wrap = Utils.el('div', { class: 'form-field' }, [Utils.el('label', {}, label), input]);
+      if (erro) wrap.appendChild(Utils.el('div', { class: 'error-msg' }, erro));
+      body.appendChild(wrap);
+      return wrap;
+    };
+
+    const selFatura = Utils.el('select', { disabled: pagamento ? true : null },
+      faturas.map(f => Utils.el('option', { value: f.competencia }, `${Utils.competenciaLabel(f.competencia)} · ${Utils.formatMoney(f.valor)}`)));
+    campo('Fatura', selFatura);
+    const selConta = Utils.el('select', {}, [Utils.el('option', { value: '' }, 'Selecione...'),
+      ...Repo.contas().map(c => Utils.el('option', { value: c.id }, c.nome))]);
+    selConta.value = pagamento ? pagamento.contaId : (Repo.contas().length === 1 ? Repo.contas()[0].id : '');
+    const fConta = campo('Conta', selConta, 'Selecione a conta que pagou a fatura.');
+    const inData = Utils.el('input', { type: 'date', value: pagamento ? pagamento.data : Utils.todayISO(), max: Utils.todayISO() });
+    const fData = campo('Data do pagamento', inData, 'Informe o dia em que a fatura foi paga, até hoje.');
+    body.appendChild(Utils.el('div', { class: 'text-sm text-muted' }, 'O valor sai da conta e não vira uma nova despesa: as compras já foram contadas.'));
+
+    const footer = Utils.el('div', { class: 'flex-gap', style: 'width:100%;justify-content:flex-end' });
+    const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
+    btnCancel.addEventListener('click', () => App.Modal.close());
+    const btnSave = Utils.el('button', { class: 'btn btn-primary' }, pagamento ? 'Salvar alterações' : 'Confirmar pagamento');
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
+      fConta.classList.toggle('has-error', !selConta.value);
+      fData.classList.toggle('has-error', !inData.value || inData.value > Utils.todayISO());
+      if (body.querySelector('.has-error')) { Utils.toast('Verifique os campos destacados.', 'error'); return false; }
+      if (pagamento) await Repo.salvarLancamentos([{ ...pagamento, contaId: selConta.value, data: inData.value }]);
+      else await Repo.pagarFatura({ id: novoId, cartaoId: cartao.id, competencia: selFatura.value, contaId: selConta.value, data: inData.value });
+      Utils.toast(pagamento ? 'Pagamento atualizado.' : 'Fatura paga.', 'success');
+      App.Modal.close();
+      App.refreshCurrentView();
+    }, btnSave));
+    footer.appendChild(btnCancel); footer.appendChild(btnSave);
+    App.Modal.open({ title: `${pagamento ? 'Pagamento da fatura' : 'Pagar fatura'}: ${cartao.nome}`, body, footer, size: 'modal-sm' });
+  }
+
   function openForm(cartao = null) {
     const isEdit = !!cartao;
+    const novoId = Utils.uid('cartao');
     const c = cartao ? { ...cartao } : { nome: '', banco: '', limite: '', diaFechamento: 10, diaVencimento: 17, cor: CORES[Repo.cartoesAll().length % CORES.length], status: 'ativo' };
 
     const body = Utils.el('div');
@@ -221,16 +271,16 @@ const Cartoes = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar cartão');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       let valid = true;
       [fNome, fLimite].forEach(f => f.classList.remove('has-error'));
       if (!inNome.value.trim()) { fNome.classList.add('has-error'); valid = false; }
       const limite = Utils.parseMoneyInput(inLimite.value);
       if (!limite || limite <= 0) { fLimite.classList.add('has-error'); valid = false; }
-      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return; }
+      if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return false; }
 
       const registro = {
-        id: isEdit ? cartao.id : Utils.uid('cartao'),
+        id: isEdit ? cartao.id : novoId,
         nome: inNome.value.trim(), banco: inBanco.value.trim(), limite,
         diaFechamento: parseInt(inFech.value, 10) || 1, diaVencimento: parseInt(inVenc.value, 10) || 1,
         cor: corSelecionada, status: c.status
@@ -239,7 +289,7 @@ const Cartoes = (() => {
       Utils.toast(isEdit ? 'Cartão atualizado com sucesso.' : 'Cartão cadastrado com sucesso.', 'success');
       App.Modal.close();
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: isEdit ? 'Editar cartão' : 'Novo cartão', body, footer });
   }
@@ -251,10 +301,10 @@ const Cartoes = (() => {
       : `Deseja realmente excluir o cartão "${c.nome}"?`;
     const ok = await Utils.confirmDialog(msg, 'Excluir cartão');
     if (!ok) return;
-    await Repo.del('cartoes', c.id);
+    if (!await Utils.executar(() => Repo.del('cartoes', c.id))) return;
     Utils.toast('Cartão excluído com sucesso.', 'success');
     App.refreshCurrentView();
   }
 
-  return { render, openForm };
+  return { render, openForm, openPagamento };
 })();

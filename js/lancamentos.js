@@ -6,13 +6,14 @@ const Lancamentos = (() => {
   ];
 
   let filters = { search: '', periodo: 'todos', start: null, end: null, competencia: null, tipo: '', categoriaId: '', contaId: '', cartaoId: '', status: '', ordenar: 'salario_venc' };
-  let lockedTipo = null;
+
+  function viewId(tipoFixo) { return tipoFixo === 'receita' ? 'view-receitas' : tipoFixo === 'despesa' ? 'view-despesas' : 'view-lancamentos'; }
+  // As três telas usam esta mesma lista: procura sempre dentro da tela certa.
+  function holderDe(tipoFixo) { return document.querySelector(`#${viewId(tipoFixo)} .lanc-table-holder`); }
 
   // ---------------- Listagem ----------------
   function render({ tipoFixo } = {}) {
-    lockedTipo = tipoFixo || null;
-    const routeId = tipoFixo === 'receita' ? 'view-receitas' : tipoFixo === 'despesa' ? 'view-despesas' : 'view-lancamentos';
-    const container = document.getElementById(routeId);
+    const container = document.getElementById(viewId(tipoFixo));
     container.innerHTML = '';
 
     const header = Utils.el('div', { class: 'page-header' });
@@ -35,7 +36,7 @@ const Lancamentos = (() => {
     container.appendChild(header);
 
     container.appendChild(buildFilterBar(container, tipoFixo));
-    const tableHolder = Utils.el('div', { id: 'lanc-table-holder' });
+    const tableHolder = Utils.el('div', { class: 'lanc-table-holder' });
     container.appendChild(tableHolder);
     renderTable(tableHolder, tipoFixo);
   }
@@ -45,7 +46,7 @@ const Lancamentos = (() => {
     const bar = Utils.el('div', { class: 'filter-bar' });
 
     const search = Utils.el('input', { type: 'text', placeholder: 'Pesquisar descrição, categoria, observação...', style: 'min-width:240px', value: filters.search });
-    search.addEventListener('input', Utils.debounce((e) => { filters.search = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); }, 250));
+    search.addEventListener('input', Utils.debounce((e) => { filters.search = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); }, 250));
     bar.appendChild(search);
 
     if (!tipoFixo) {
@@ -56,26 +57,26 @@ const Lancamentos = (() => {
         Utils.el('option', { value: 'transferencia' }, 'Transferência'),
       ]);
       selTipo.value = filters.tipo;
-      selTipo.addEventListener('change', (e) => { filters.tipo = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
+      selTipo.addEventListener('change', (e) => { filters.tipo = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
       bar.appendChild(selTipo);
     }
 
     const selCat = Utils.el('select', {}, [Utils.el('option', { value: '' }, 'Todas as categorias'),
       ...Repo.categoriasAll().map(c => Utils.el('option', { value: c.id }, c.nome))]);
     selCat.value = filters.categoriaId;
-    selCat.addEventListener('change', (e) => { filters.categoriaId = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
+    selCat.addEventListener('change', (e) => { filters.categoriaId = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
     bar.appendChild(selCat);
 
     const selConta = Utils.el('select', {}, [Utils.el('option', { value: '' }, 'Todas as contas'),
       ...Repo.contasAll().map(c => Utils.el('option', { value: c.id }, c.nome))]);
     selConta.value = filters.contaId;
-    selConta.addEventListener('change', (e) => { filters.contaId = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
+    selConta.addEventListener('change', (e) => { filters.contaId = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
     bar.appendChild(selConta);
 
     const selCartao = Utils.el('select', {}, [Utils.el('option', { value: '' }, 'Todos os cartões'),
       ...Repo.cartoesAll().map(c => Utils.el('option', { value: c.id }, c.nome))]);
     selCartao.value = filters.cartaoId;
-    selCartao.addEventListener('change', (e) => { filters.cartaoId = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
+    selCartao.addEventListener('change', (e) => { filters.cartaoId = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
     bar.appendChild(selCartao);
 
     const selStatus = Utils.el('select', {}, [
@@ -84,7 +85,7 @@ const Lancamentos = (() => {
       Utils.el('option', { value: 'pendente' }, 'Pendente'),
     ]);
     selStatus.value = filters.status;
-    selStatus.addEventListener('change', (e) => { filters.status = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
+    selStatus.addEventListener('change', (e) => { filters.status = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
     bar.appendChild(selStatus);
 
     const selOrd = Utils.el('select', {}, [
@@ -95,7 +96,7 @@ const Lancamentos = (() => {
       Utils.el('option', { value: 'valor_asc' }, 'Menor valor'),
     ]);
     selOrd.value = filters.ordenar;
-    selOrd.addEventListener('change', (e) => { filters.ordenar = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
+    selOrd.addEventListener('change', (e) => { filters.ordenar = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
     bar.appendChild(selOrd);
 
     card.appendChild(bar);
@@ -171,8 +172,8 @@ const Lancamentos = (() => {
     const row = Utils.el('div', { class: 'flex-gap' });
     const start = Utils.el('input', { type: 'date', value: filters.start || '' });
     const end = Utils.el('input', { type: 'date', value: filters.end || '' });
-    start.addEventListener('change', (e) => { filters.start = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
-    end.addEventListener('change', (e) => { filters.end = e.target.value; renderTable(document.getElementById('lanc-table-holder'), tipoFixo); });
+    start.addEventListener('change', (e) => { filters.start = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
+    end.addEventListener('change', (e) => { filters.end = e.target.value; renderTable(holderDe(tipoFixo), tipoFixo); });
     row.appendChild(Utils.el('span', { class: 'text-sm text-muted' }, 'De'));
     row.appendChild(start);
     row.appendChild(Utils.el('span', { class: 'text-sm text-muted' }, 'até'));
@@ -184,7 +185,7 @@ const Lancamentos = (() => {
     const oldCard = container.children[1];
     const newCard = buildFilterBar(container, tipoFixo);
     container.replaceChild(newCard, oldCard);
-    renderTable(document.getElementById('lanc-table-holder'), tipoFixo);
+    renderTable(holderDe(tipoFixo), tipoFixo);
   }
 
   function isSalario(l) {
@@ -208,7 +209,7 @@ const Lancamentos = (() => {
   function renderTable(holder, tipoFixo) {
     if (!holder) return;
     holder.innerHTML = '';
-    const effectiveTipo = lockedTipo || filters.tipo;
+    const effectiveTipo = tipoFixo || filters.tipo;
     let lista = Repo.filtrar({
       start: filters.competencia ? undefined : filters.start,
       end: filters.competencia ? undefined : filters.end,
@@ -291,7 +292,7 @@ const Lancamentos = (() => {
 
     const contaCell = Utils.el('td');
     if (l.tipo === 'transferencia') {
-      contaCell.appendChild(Utils.el('div', { class: 'flex-gap text-sm' }, `${conta?.nome || '—'} → ${contaDestino?.nome || '—'}`));
+      contaCell.appendChild(Utils.el('div', { class: 'flex-gap text-sm' }, `${conta?.nome || '—'} → ${(contaDestino || cartao)?.nome || '—'}`));
     } else if (cartao) {
       contaCell.appendChild(Utils.el('div', { class: 'chip' }, [Utils.el('span', { class: 'chip-dot', style: `background:${cartao.cor}` }), cartao.nome]));
     } else {
@@ -300,7 +301,7 @@ const Lancamentos = (() => {
     tr.appendChild(contaCell);
 
     const statusCell = Utils.el('td');
-    statusCell.appendChild(l.tipo === 'transferencia' ? Utils.el('span', { class: 'badge badge-info' }, 'Concluída') : statusBadge(l.status));
+    statusCell.appendChild(l.tipo === 'transferencia' ? Utils.el('span', { class: 'badge badge-info' }, l.data > Utils.todayISO() ? 'Agendada' : 'Concluída') : statusBadge(l.status));
     tr.appendChild(statusCell);
 
     const sinal = l.tipo === 'despesa' ? '-' : l.tipo === 'receita' ? '+' : '';
@@ -314,7 +315,9 @@ const Lancamentos = (() => {
     btnDup.addEventListener('click', () => duplicar(l));
     const btnDel = Utils.el('button', { class: 'icon-btn btn-sm', title: 'Excluir' }, []); btnDel.innerHTML = Icons.trash;
     btnDel.addEventListener('click', () => excluir(l, holder, tipoFixo));
-    actions.appendChild(btnEdit); actions.appendChild(btnDup); actions.appendChild(btnDel);
+    actions.appendChild(btnEdit);
+    if (!Repo.ehPagamentoFatura(l)) actions.appendChild(btnDup);
+    actions.appendChild(btnDel);
     actionsCell.appendChild(actions);
     tr.appendChild(actionsCell);
 
@@ -336,16 +339,19 @@ const Lancamentos = (() => {
   async function excluir(l, holder, tipoFixo) {
     let msg = `Deseja realmente excluir o lançamento "${l.descricao}"?`;
     if (l.parcelamentoId) msg += ' Apenas esta parcela será excluída, as demais permanecem.';
+    if (Repo.ehPagamentoFatura(l)) msg += ' A fatura volta a ficar em aberto e o valor volta para a conta.';
     const ok = await Utils.confirmDialog(msg, 'Excluir lançamento');
     if (!ok) return;
-    await Repo.del('lancamentos', l.id);
+    if (!await Utils.executar(() => Repo.excluirLancamento(l.id))) return;
     Utils.toast('Lançamento excluído com sucesso.', 'success');
     App.refreshCurrentView();
   }
 
   // ---------------- Formulário inteligente ----------------
   function openForm(lancamento = null, presets = {}, isDuplicate = false) {
+    if (lancamento && Repo.ehPagamentoFatura(lancamento)) { Cartoes.openPagamento(Repo.cartaoById(lancamento.cartaoId), lancamento); return; }
     const isEdit = !!lancamento && !isDuplicate;
+    const novoId = Utils.uid('lanc'); // um por formulário: tentar salvar de novo não duplica
     const l = lancamento ? { ...lancamento } : {
       tipo: presets.tipo || 'despesa', descricao: '', valor: '', data: Utils.todayISO(),
       competencia: Utils.currentCompetencia(), categoriaId: '', subcategoriaId: '', contaId: '', contaDestinoId: '',
@@ -412,6 +418,8 @@ const Lancamentos = (() => {
       segStatus.appendChild(b);
     });
     fStatus.appendChild(segStatus);
+    const statusCartao = Utils.el('div', { class: 'hint' }, 'Entra na fatura. O saldo só muda quando você usar "Pagar fatura", em Cartões.');
+    fStatus.appendChild(statusCartao);
     grid.appendChild(fStatus);
 
     // Categoria / Subcategoria
@@ -545,6 +553,8 @@ const Lancamentos = (() => {
       fForma.style.display = tipo === 'transferencia' ? 'none' : '';
       const isCredito = tipo !== 'transferencia' && selForma.value === 'credito';
       fCartao.style.display = isCredito ? '' : 'none';
+      segStatus.style.display = (isCredito && tipo === 'despesa') ? 'none' : '';
+      statusCartao.style.display = (isCredito && tipo === 'despesa') ? '' : 'none';
       fConta.style.display = isCredito ? 'none' : '';
       fFixo.style.display = tipo === 'transferencia' ? 'none' : '';
       const podeParcelar = tipo === 'despesa' && !l.parcelamentoId;
@@ -562,14 +572,15 @@ const Lancamentos = (() => {
     const btnCancel = Utils.el('button', { type: 'button', class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { type: 'button', class: 'btn btn-primary' }, isEdit ? 'Salvar alterações' : 'Salvar lançamento');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       const ok = await salvar({
-        isEdit, original: isEdit ? lancamento : null, isParcelado, fields: {
+        novoId, isEdit, original: isEdit ? lancamento : null, isParcelado, fields: {
           tipo: l.tipo, inDesc, inValor, inData, inComp, selCat, selSub, selConta, selContaDestino, selForma, selCartao, segStatus, l, inParcNum, inObs
         }, fieldWraps: { fDesc, fValor, fData, fCat, fConta, fContaDestino, fCartao }
       });
       if (ok) { App.Modal.close(); App.refreshCurrentView(); }
-    });
+      return ok;
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
 
     App.Modal.open({ title: isEdit ? 'Editar lançamento' : 'Novo lançamento', body, footer, size: 'modal-lg' });
@@ -578,7 +589,7 @@ const Lancamentos = (() => {
   function clearError(wrap) { wrap.classList.remove('has-error'); }
   function setError(wrap) { wrap.classList.add('has-error'); }
 
-  async function salvar({ isEdit, original, isParcelado, fields, fieldWraps }) {
+  async function salvar({ novoId, isEdit, original, isParcelado, fields, fieldWraps }) {
     const { tipo, inDesc, inValor, inData, inComp, selCat, selSub, selConta, selContaDestino, selForma, selCartao, segStatus, l, inParcNum, inObs } = fields;
     let valid = true;
     Object.values(fieldWraps).forEach(clearError);
@@ -605,7 +616,15 @@ const Lancamentos = (() => {
 
     if (!valid) { Utils.toast('Verifique os campos destacados.', 'error'); return false; }
 
-    const status = segStatus.querySelector('button.active')?.textContent === 'Pago' ? 'pago' : 'pendente';
+    if (!isEdit && tipo === 'despesa' && !isCredito && /fatura/i.test(descricao) && Repo.cartoesAll().some(c => Repo.faturasEmAberto(c.id).length)) {
+      const seguir = await Utils.confirmDialog('Se este é o pagamento da fatura do cartão, use "Pagar fatura", em Cartões. Salvo aqui como despesa, o gasto conta duas vezes. Salvar mesmo assim?', 'Pagamento de fatura?');
+      if (!seguir) return false;
+    }
+
+    // Compra no cartão fica pendente até a fatura ser paga.
+    const statusCompra = isEdit && original.tipo === 'despesa' && original.formaPagamento === 'credito' ? original.status : 'pendente';
+    const status = isCredito && tipo === 'despesa' ? statusCompra
+      : segStatus.querySelector('button.active')?.textContent === 'Pago' ? 'pago' : 'pendente';
     const competencia = inComp.value || Utils.competenciaFromISO(data);
     const observacao = inObs.value.trim();
 
@@ -615,15 +634,15 @@ const Lancamentos = (() => {
         descricao, valorTotal: valor, parcelasTotal, dataCompra: data,
         categoriaId: selCat.value, subcategoriaId: selSub.value || null,
         contaId: isCredito ? null : selConta.value, formaPagamento: selForma.value,
-        cartaoId: isCredito ? selCartao.value : null, observacao, fixoVariavel: l.fixoVariavel
+        cartaoId: isCredito ? selCartao.value : null, observacao, fixoVariavel: l.fixoVariavel, grupoId: novoId
       });
-      await Repo.addMany('lancamentos', novasParcelas);
+      await Repo.salvarLancamentos(novasParcelas);
       Utils.toast(`${parcelasTotal} parcelas criadas com sucesso.`, 'success');
       return true;
     }
 
     const registro = {
-      id: (isEdit && original) ? original.id : Utils.uid('lanc'),
+      id: (isEdit && original) ? original.id : novoId,
       tipo, descricao, valor, data, competencia,
       categoriaId: tipo === 'transferencia' ? null : (selCat.value || null),
       subcategoriaId: tipo === 'transferencia' ? null : (selSub.value || null),
@@ -640,7 +659,7 @@ const Lancamentos = (() => {
       parcelaValorTotalCompra: (isEdit && original) ? original.parcelaValorTotalCompra || null : null,
       criadoEm: (isEdit && original) ? original.criadoEm : new Date().toISOString(),
     };
-    await Repo.add('lancamentos', registro);
+    await Repo.salvarLancamentos([registro]);
     Utils.toast(isEdit ? 'Lançamento atualizado com sucesso.' : 'Lançamento salvo com sucesso.', 'success');
     return true;
   }

@@ -36,10 +36,12 @@ const Repo = (() => {
     const conta = contaById(contaId);
     if (!conta) return 0;
     let saldo = Number(conta.saldoInicial) || 0;
+    const hoje = Utils.todayISO();
     for (const l of cache.lancamentos) {
       if (ateData && l.data > ateData) continue;
       if (l.status !== 'pago' && l.tipo !== 'transferencia') continue;
       if (l.tipo === 'transferencia') {
+        if (!ateData && l.data > hoje) continue; // agendada: só vale quando chegar o dia
         if (l.contaId === contaId) saldo -= Number(l.valor);
         if (l.contaDestinoId === contaId) saldo += Number(l.valor);
       } else if (l.contaId === contaId && l.formaPagamento !== 'credito') {
@@ -93,6 +95,77 @@ const Repo = (() => {
       .reduce((sum, l) => sum + Number(l.valor), 0);
   }
 
+  // ---------- Pagamento de fatura ----------
+  // É uma transferência com cartaoId: tira o dinheiro da conta sem virar uma segunda despesa.
+  // "competencia" é o mês da fatura e "data" é o dia em que foi paga.
+  const cents = (v) => Math.round(Number(v) * 100);
+  function ehPagamentoFatura(l) { return l.tipo === 'transferencia' && !!l.cartaoId; }
+
+  function pagoNaFatura(cartaoId, competencia, lista = cache.lancamentos) {
+    return lista.filter(l => ehPagamentoFatura(l) && l.cartaoId === cartaoId && l.competencia === competencia)
+      .reduce((sum, l) => sum + cents(l.valor), 0);
+  }
+  function faturaEmAberto(cartaoId, competencia) {
+    return Math.max(0, cents(faturaCartao(cartaoId, competencia)) - pagoNaFatura(cartaoId, competencia)) / 100;
+  }
+  function faturasEmAberto(cartaoId) {
+    return [...new Set(lancamentosCartao(cartaoId).map(l => l.competencia))].sort()
+      .map(competencia => ({ competencia, valor: faturaEmAberto(cartaoId, competencia) }))
+      .filter(f => f.valor > 0);
+  }
+
+  // Compras da fatura cujo status precisa mudar para combinar com o que já foi pago nela.
+  function comprasComStatusNovo(cartaoId, competencia, lista) {
+    let resta = pagoNaFatura(cartaoId, competencia, lista);
+    const ordem = (l) => `${l.status === 'pago' ? 0 : 1}${l.data}${l.criadoEm || ''}${l.id}`;
+    return lista.filter(l => l.tipo === 'despesa' && l.cartaoId === cartaoId && l.competencia === competencia)
+      .sort((a, b) => (ordem(a) < ordem(b) ? -1 : 1))
+      .map(l => {
+        const coberta = cents(l.valor) <= resta;
+        if (coberta) resta -= cents(l.valor);
+        const status = coberta ? 'pago' : 'pendente';
+        return status === l.status ? null : { ...l, status };
+      }).filter(Boolean);
+  }
+
+  // Grava lançamentos e, na mesma operação, acerta as compras das faturas que eles afetam.
+  async function salvarLancamentos(itens) {
+    const novos = new Map(itens.map(l => [l.id, { contaDestinoId: null, ...l }]));
+    const faturas = new Set();
+    [...novos.values(), ...cache.lancamentos.filter(l => novos.has(l.id))]
+      .forEach(l => { if (l.cartaoId) faturas.add(`${l.cartaoId}|${l.competencia}`); });
+    const lista = [...cache.lancamentos.filter(l => !novos.has(l.id)), ...novos.values()];
+    for (const chave of faturas) {
+      const [cartaoId, competencia] = chave.split('|');
+      if (!pagoNaFatura(cartaoId, competencia, lista)) continue;
+      comprasComStatusNovo(cartaoId, competencia, lista).forEach(l => novos.set(l.id, l));
+    }
+    return addMany('lancamentos', [...novos.values()]);
+  }
+
+  async function excluirLancamento(id) {
+    const alvo = cache.lancamentos.find(l => l.id === id);
+    await del('lancamentos', id);
+    if (!alvo?.cartaoId) return;
+    if (!ehPagamentoFatura(alvo) && !pagoNaFatura(alvo.cartaoId, alvo.competencia)) return;
+    const mudou = comprasComStatusNovo(alvo.cartaoId, alvo.competencia, cache.lancamentos);
+    if (mudou.length) await addMany('lancamentos', mudou.map(l => ({ contaDestinoId: null, ...l })));
+  }
+
+  async function pagarFatura({ id, cartaoId, competencia, contaId, data }) {
+    const valor = faturaEmAberto(cartaoId, competencia);
+    if (valor <= 0) throw new Error('Esta fatura não tem valor em aberto.');
+    const pagamento = {
+      id: id || Utils.uid('lanc'), tipo: 'transferencia',
+      descricao: `Pagamento da fatura ${cartaoById(cartaoId)?.nome || ''} (${Utils.competenciaLabel(competencia)})`,
+      valor, data, competencia, categoriaId: null, subcategoriaId: null, contaId, contaDestinoId: null,
+      formaPagamento: 'transferencia', cartaoId, status: 'pago', fixoVariavel: null, observacao: '',
+      parcelamentoId: null, parcelaAtual: null, parcelaTotal: null, parcelaValorTotalCompra: null, criadoEm: new Date().toISOString()
+    };
+    await salvarLancamentos([pagamento]);
+    return pagamento;
+  }
+
   function totalComprometidoProximosMeses(cartaoId, meses = 6) {
     const comp0 = Utils.currentCompetencia();
     const limite = Utils.addMonthsToCompetencia(comp0, meses);
@@ -140,8 +213,7 @@ const Repo = (() => {
 
   // ---------- Parcelamentos ----------
   function gerarParcelas({ descricao, valorTotal, parcelasTotal, dataCompra, categoriaId, subcategoriaId, contaId,
-    formaPagamento, cartaoId, observacao, fixoVariavel }) {
-    const grupoId = Utils.uid('parc');
+    formaPagamento, cartaoId, observacao, fixoVariavel, grupoId = Utils.uid('parc') }) {
     const valorParcela = Math.round((valorTotal / parcelasTotal) * 100) / 100;
     const resto = Math.round((valorTotal - valorParcela * parcelasTotal) * 100) / 100;
     const lista = [];
@@ -155,7 +227,7 @@ const Repo = (() => {
         competencia = Utils.competenciaFromISO(dataParcela);
       }
       lista.push({
-        id: Utils.uid('lanc'),
+        id: `${grupoId}_${i}`, // fixo por grupo: repetir o salvamento não duplica
         tipo: 'despesa',
         descricao: `${descricao} (${i}/${parcelasTotal})`,
         valor: i === parcelasTotal ? valorParcela + resto : valorParcela,
@@ -225,6 +297,7 @@ const Repo = (() => {
     categoriaById, subcategoriaById, contaById, cartaoById,
     saldoConta, saldoTotalContas,
     cicloFaturaAtual, competenciaFaturaParaData, faturaCartao, limiteUtilizadoCartao, totalComprometidoProximosMeses, lancamentosCartao,
+    ehPagamentoFatura, faturaEmAberto, faturasEmAberto, pagarFatura, salvarLancamentos, excluirLancamento,
     filtrar, totalPorTipo, totalPorCategoria,
     gerarParcelas, parcelasDoGrupo,
     orcamentoPorCategoria, realizadoPorCategoria,

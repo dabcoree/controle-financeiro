@@ -89,6 +89,7 @@ const Contas = (() => {
 
   function openForm(conta = null) {
     const isEdit = !!conta;
+    const novoId = Utils.uid('conta');
     const c = conta ? { ...conta } : { nome: '', instituicao: '', tipo: 'corrente', saldoInicial: '', status: 'ativo', cor: '#4f5bff' };
 
     const body = Utils.el('div');
@@ -139,11 +140,11 @@ const Contas = (() => {
     const btnCancel = Utils.el('button', { class: 'btn btn-ghost' }, 'Cancelar');
     btnCancel.addEventListener('click', () => App.Modal.close());
     const btnSave = Utils.el('button', { class: 'btn btn-primary' }, 'Salvar conta');
-    btnSave.addEventListener('click', async () => {
+    btnSave.addEventListener('click', () => Utils.executar(async () => {
       fNome.classList.remove('has-error');
-      if (!inNome.value.trim()) { fNome.classList.add('has-error'); Utils.toast('Informe o nome da conta.', 'error'); return; }
+      if (!inNome.value.trim()) { fNome.classList.add('has-error'); Utils.toast('Informe o nome da conta.', 'error'); return false; }
       const registro = {
-        id: isEdit ? conta.id : Utils.uid('conta'),
+        id: isEdit ? conta.id : novoId,
         nome: inNome.value.trim(), instituicao: inInst.value.trim(), tipo: selTipo.value,
         saldoInicial: Utils.parseMoneyInput(inSaldo.value || '0'), status: c.status, cor: c.cor || '#4f5bff'
       };
@@ -151,7 +152,7 @@ const Contas = (() => {
       Utils.toast(isEdit ? 'Conta atualizada com sucesso.' : 'Conta cadastrada com sucesso.', 'success');
       App.Modal.close();
       App.refreshCurrentView();
-    });
+    }, btnSave));
     footer.appendChild(btnCancel); footer.appendChild(btnSave);
     App.Modal.open({ title: isEdit ? 'Editar conta' : 'Nova conta', body, footer });
   }
@@ -163,7 +164,7 @@ const Contas = (() => {
       : `Deseja realmente excluir a conta "${c.nome}"?`;
     const ok = await Utils.confirmDialog(msg, 'Excluir conta');
     if (!ok) return;
-    await Repo.del('contas', c.id);
+    if (!await Utils.executar(() => Repo.del('contas', c.id))) return;
     Utils.toast('Conta excluída com sucesso.', 'success');
     App.refreshCurrentView();
   }
