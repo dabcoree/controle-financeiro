@@ -3,6 +3,7 @@
 ## 25 de dezembro de 2026: correções da auditoria
 
 - **Previsão:** usa a média dos gastos avulsos por categoria. Dívida encerrada não volta como gasto, e lançar uma despesa não diminui a previsão daquele mês. Gasto que repete o mesmo valor em vários meses conta como fixo e entra quando estiver lançado.
+- **Para onde foi o dinheiro:** tocar em uma categoria abre os lançamentos que formam o valor, e cada um pode ser alterado ou excluído ali.
 - **Livre para gastar:** conta a entrada que vence no dia, mesmo antes de ser marcada como recebida. Entrada atrasada não conta.
 - **Cartão e patrimônio:** o limite usado é o que falta pagar das faturas, inclusive com pagamento parcial. Pagamento agendado não aumenta o patrimônio antes da data e aparece à parte.
 - **Lançamentos com o mesmo nome no mês:** são separados pelo dia ao alterar ou excluir "este e os próximos", no formulário e no Assistente. Pedir ao Assistente "a partir de" um mês muda todos com esse nome, e a confirmação mostra quantos são.
