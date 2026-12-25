@@ -1,5 +1,22 @@
 # Alterações
 
+## 25 de dezembro de 2026: correções da auditoria
+
+- **Previsão:** usa a média dos gastos avulsos por categoria. Dívida encerrada não volta como gasto, e lançar uma despesa não diminui a previsão daquele mês. Gasto que repete o mesmo valor em vários meses conta como fixo e entra quando estiver lançado.
+- **Cartão e patrimônio:** o limite usado é o que falta pagar das faturas, inclusive com pagamento parcial. Pagamento agendado não aumenta o patrimônio antes da data e aparece à parte.
+- **Lançamentos com o mesmo nome no mês:** são separados pelo dia ao alterar ou excluir "este e os próximos", no formulário e no Assistente. Pedir ao Assistente "a partir de" um mês muda todos com esse nome, e a confirmação mostra quantos são.
+- **Assistente:** entende mais jeitos de pedir. Com conta em aberto de mesmo nome, pergunta ou avisa antes de criar outra. Na dúvida, pergunta em vez de supor.
+- **Banco fora do ar:** tem aviso próprio, diferente de falta de internet, e limite de espera.
+- **Gravação sem resposta:** o aplicativo relê os dados antes de dizer se gravou. Se não conseguir ler, avisa que ficou em dúvida.
+- **Dois aparelhos:** salvar um formulário aberto não desfaz o que mudou no outro.
+- **Falha em uma tela:** mostra como recarregar e baixar uma cópia dos dados.
+- **Cópia de segurança:** cada item é conferido antes de restaurar, e o aviso diz qual está errado.
+- **Histórico:** mudanças com mais de 400 registros também podem ser desfeitas.
+- **Acesso retirado:** a pessoa volta à tela de espera na próxima leitura dos dados.
+- **Telas:** "Ocultar valores" vale em todas, inclusive na conversa com o Assistente. Lançamentos cabe em telas de 761 a 1100 px, nomes compridos quebram a linha e fechar um formulário preenchido pede confirmação.
+- **Cores:** nos temas roxo e azul, as barras de gasto deixam de repetir a cor do menu.
+- **Banco de dados:** um limite por categoria em cada mês, e gravações simultâneas nos mesmos registros esperam uma pela outra. O `schema.sql` recusa rodar em um banco já em uso.
+
 ## Dezembro de 2026: aplicativo novo no endereço oficial
 
 - **Troca:** a nova versão passa a abrir no endereço principal, com os mesmos dados e o mesmo acesso. O endereço de teste, `novo/`, leva para ela.

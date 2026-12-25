@@ -1,7 +1,12 @@
 -- ============================================================================
 -- Finance Control — Schema Supabase
--- Rode este script inteiro em: Supabase Dashboard > SQL Editor > New query > Run
+-- Só para um banco vazio: Supabase Dashboard > SQL Editor > New query > Run. Depois, migration_aprovacao.sql e a pasta migrations, em ordem.
 -- ============================================================================
+
+-- Num banco em uso, este script desligaria a exigência de aprovação. Por isso ele para aqui.
+do $$ begin
+  if to_regclass('public.profiles') is not null then raise exception 'Este banco já está em uso: não rode o schema.sql de novo.'; end if;
+end $$;
 
 create table if not exists contas (
   id text primary key,
